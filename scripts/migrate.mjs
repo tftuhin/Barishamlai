@@ -19,17 +19,31 @@ function attempt(cmd) {
 }
 
 // ── v2 money migration gate ───────────────────────────────────────────────
-// The v2 ledger migration rewrites every bill, payment and expense. It must never
-// run from an automatic build (preview deploys share the production database).
-// Run it deliberately — see scripts/redesign/README.md — or set V2_MIGRATION_APPROVED=true
-// on the one deployment that should apply it.
+// The v2 ledger migration rewrites every bill, payment and expense. It must never run on the
+// production database from an automatic build: run it deliberately (scripts/redesign/README.md)
+// or set V2_MIGRATION_APPROVED=true on the one deployment that should apply it.
+//
+// Non-production builds may migrate on their own, but only against a database on this allowlist
+// (Neon branch endpoints: `preview` and `dev`). Anything else — production, or a database we
+// don't recognise — stays behind the gate.
+const NON_PRODUCTION_DB_ENDPOINTS = ['ep-orange-resonance-bbxhkdjz', 'ep-curly-base-bbaqwu7b']
+function nonProductionDb() {
+  if (process.env.VERCEL_ENV === 'production') return false
+  const urls = [process.env.DIRECT_URL, process.env.DATABASE_URL_UNPOOLED, process.env.DATABASE_URL].filter(Boolean)
+  if (!urls.length) return false
+  const hosts = urls.map((u) => { try { return new URL(u).hostname } catch { return '' } })
+  // every URL the build could use must point at an allowed endpoint
+  return hosts.every((h) => NON_PRODUCTION_DB_ENDPOINTS.some((ep) => h === `${ep}.c-15.us-east-1.aws.neon.tech` || h === `${ep}-pooler.c-15.us-east-1.aws.neon.tech`))
+}
 {
   const status = spawnSync('npx prisma migrate status', { shell: true, encoding: 'utf8' })
   const out = `${status.stdout ?? ''}${status.stderr ?? ''}`
   // Fail closed: anything other than "up to date" (pending migrations, un-baselined DB,
   // status error) may lead to the v2 migration being applied.
   const upToDate = /Database schema is up to date/i.test(out)
-  if (!upToDate && process.env.V2_MIGRATION_APPROVED !== 'true') {
+  const allowed = process.env.V2_MIGRATION_APPROVED === 'true' || nonProductionDb()
+  if (!upToDate && allowed && process.env.V2_MIGRATION_APPROVED !== 'true') console.log('[migrate] Non-production database (allowlisted) — applying pending migrations.')
+  if (!upToDate && !allowed) {
     console.error(
       '\n[migrate] ✋ The v2 ledger migration is pending on this database and has not been approved.' +
       '\n[migrate] Build stopped so production money data is not migrated by accident.' +
