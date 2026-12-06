@@ -1,10 +1,11 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { GoogleButton } from '@/components/auth/GoogleButton'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useLang, LangToggle } from '@/components/layout/LanguageContext'
-import { BariShamlaiMark } from '@/components/ui/BariShamlaiLogo'
+import { BrandLogo } from '@/components/ui/BrandLogo'
 
 type JoinMethod = 'invitation' | 'request'
 
@@ -21,6 +22,22 @@ export default function SignupPage() {
   const [loading, setLoading] = useState(false)
   const [success, setSuccess] = useState<{ pending: boolean; buildingName?: string } | null>(null)
   const [focusedField, setFocusedField] = useState<string | null>(null)
+
+  // Arriving from an invitation email: /signup?token=…
+  const [invite, setInvite] = useState<{ email: string; role: string; buildingName: string } | null>(null)
+  const [invalidInvite, setInvalidInvite] = useState(false)
+  useEffect(() => {
+    const token = new URLSearchParams(window.location.search).get('token')
+    if (!token) return
+    fetch(`/api/invitations/lookup?token=${encodeURIComponent(token)}`)
+      .then(async (r) => {
+        if (!r.ok) { setInvalidInvite(true); return }
+        const data = await r.json()
+        setInvite(data)
+        setForm((f) => ({ ...f, role: data.role, joinMethod: 'invitation', invitationToken: token, email: data.email }))
+      })
+      .catch(() => setInvalidInvite(true))
+  }, [])
 
   const isAdmin = form.role === 'ADMIN'
   const isResident = form.role === 'OWNER' || form.role === 'TENANT'
@@ -73,7 +90,6 @@ export default function SignupPage() {
     setLoading(false)
   }
 
-  const appName = bn ? 'বাড়ি সামলাই' : 'Bari Shamlai'
 
   if (success) {
     return (
@@ -139,17 +155,9 @@ export default function SignupPage() {
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '0.75rem' }}>
             <LangToggle />
           </div>
-          <motion.div
-            whileHover={{ scale: 1.08, rotate: 3 }}
-            transition={{ type: 'spring', stiffness: 300, damping: 18 }}
-            style={{ display: 'inline-block', marginBottom: '1rem' }}
-          >
-            <BariShamlaiMark size={100} variant="color" />
-          </motion.div>
-          <br />
-          <h1 style={{ ...fontStyle, fontSize: '2rem', color: '#fff', margin: 0, marginBottom: '0.25rem', fontWeight: 700, letterSpacing: bn ? '0' : '-0.3px' }}>
-            {appName}
-          </h1>
+          <Link href="/" style={{ display: 'inline-block', marginBottom: '0.75rem' }}>
+            <h1 style={{ margin: 0 }}><BrandLogo layout="stacked" tone="light" width={300} /></h1>
+          </Link>
           <p style={{ ...fontStyle, color: 'rgba(255,255,255,0.5)', margin: 0, fontSize: '14px' }}>{t('signupPlatform')}</p>
         </motion.div>
 
@@ -162,7 +170,19 @@ export default function SignupPage() {
           <h2 style={{ ...fontStyle, fontFamily: bn ? "var(--font-hind), var(--font-display)" : 'var(--font-display)', fontSize: '1.5rem', marginBottom: '0.25rem', color: 'var(--brand)' }}>{t('signupTitle')}</h2>
           <p style={{ ...fontStyle, fontSize: '14px', color: 'var(--text-secondary)', marginBottom: '1.5rem' }}>{t('signupSubtitle')}</p>
 
-          {/* Role selector */}
+          {/* Role selector (hidden when arriving from an invitation link) */}
+          {invite ? (
+            <div style={{ ...fontStyle, background: '#E1F5EE', border: '1px solid #9FE1CB', borderRadius: 12, padding: '14px 16px', marginBottom: '1.25rem', color: '#085041', fontSize: 14, lineHeight: 1.55 }}>
+              <div style={{ fontWeight: 700, marginBottom: 2 }}>✉️ {bn ? 'আপনাকে আমন্ত্রণ জানানো হয়েছে' : "You're invited"}</div>
+              {bn
+                ? <><strong>{invite.buildingName}</strong>-এ {invite.role === 'OWNER' ? 'মালিক' : 'ভাড়াটিয়া'} হিসেবে যোগ দিন। আমন্ত্রণটি <strong>{invite.email}</strong>-এ পাঠানো হয়েছে।</>
+                : <>Join <strong>{invite.buildingName}</strong> as {invite.role === 'OWNER' ? 'an owner' : 'a tenant'}. The invitation was sent to <strong>{invite.email}</strong>.</>}
+            </div>
+          ) : invalidInvite ? (
+            <div style={{ ...fontStyle, background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 12, padding: '12px 16px', marginBottom: '1.25rem', color: '#b91c1c', fontSize: 13 }}>
+              {bn ? 'এই আমন্ত্রণ লিংকটি আর কার্যকর নয়। নতুন আমন্ত্রণের জন্য কমিটির সাথে যোগাযোগ করুন।' : 'This invitation link has expired or was already used. Ask your building committee for a new one.'}
+            </div>
+          ) : (
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px', marginBottom: '1.25rem' }}>
             {roles.map((r, i) => (
               <motion.button
@@ -188,6 +208,14 @@ export default function SignupPage() {
               </motion.button>
             ))}
           </div>
+          )}
+
+          {invite && (
+            <GoogleButton
+              label={bn ? 'Google দিয়ে আমন্ত্রণ গ্রহণ করুন' : 'Accept with Google'}
+              divider={bn ? 'অথবা পাসওয়ার্ড দিয়ে' : 'or set a password'}
+            />
+          )}
 
           <form onSubmit={handleSubmit}>
             {/* Admin: building name */}
@@ -211,7 +239,7 @@ export default function SignupPage() {
 
             {/* Owner / Tenant: join method */}
             <AnimatePresence>
-              {isResident && (
+              {isResident && !invite && (
                 <motion.div
                   initial={{ opacity: 0, height: 0, marginBottom: 0 }}
                   animate={{ opacity: 1, height: 'auto', marginBottom: '1rem' }}
@@ -278,7 +306,8 @@ export default function SignupPage() {
               <div key={f.key} style={{ marginBottom: '1rem' }}>
                 <label style={{ ...fontStyle, display: 'block', fontSize: '13px', fontWeight: 500, color: 'var(--text-secondary)', marginBottom: '6px' }}>{f.label}</label>
                 <input type={f.type} required={f.required} value={(form as any)[f.key]} onChange={e => set(f.key, e.target.value)}
-                  style={ff(f.key)} placeholder={f.placeholder}
+                  readOnly={!!invite && f.key === 'email'}
+                  style={{ ...ff(f.key), ...(invite && f.key === 'email' ? { background: '#f1f5f9', color: '#475569' } : {}) }} placeholder={f.placeholder}
                   onFocus={() => setFocusedField(f.key)} onBlur={() => setFocusedField(null)} />
               </div>
             ))}

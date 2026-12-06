@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { motion, AnimatePresence } from 'framer-motion'
-import { BariShamlaiMark } from '@/components/ui/BariShamlaiLogo'
+import { BrandLogo } from '@/components/ui/BrandLogo'
 
 export default function ForgotPasswordPage() {
   const [email, setEmail]       = useState('')
@@ -52,18 +52,8 @@ export default function ForgotPasswordPage() {
         {/* Logo */}
         <div style={{ textAlign: 'center', marginBottom: '2.5rem' }}>
           <Link href="/" style={{ textDecoration: 'none', display: 'inline-block' }}>
-            <motion.div
-              whileHover={{ scale: 1.08, rotate: 3 }}
-              transition={{ type: 'spring', stiffness: 300, damping: 18 }}
-              style={{ marginBottom: '1rem', display: 'inline-block' }}
-            >
-              <BariShamlaiMark size={100} animated={false} variant="color" />
-            </motion.div>
+            <h1 style={{ margin: 0 }}><BrandLogo layout="stacked" tone="light" width={300} /></h1>
           </Link>
-          <br />
-          <h1 style={{ fontWeight: 700, fontSize: '2rem', color: '#fff', margin: 0, letterSpacing: '-0.5px' }}>
-            Bari Shamlai
-          </h1>
         </div>
 
         {/* Card */}

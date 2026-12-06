@@ -31,3 +31,7 @@ yarn-error.log*
 next-env.d.ts
 .claude/
 .vercel
+
+# local development database (embedded Postgres)
+.devdb/
+.neon

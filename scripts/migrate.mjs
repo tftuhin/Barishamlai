@@ -18,6 +18,27 @@ function attempt(cmd) {
   return spawnSync(cmd, { shell: true, stdio: ['inherit', 'inherit', 'pipe'] })
 }
 
+// ── v2 money migration gate ───────────────────────────────────────────────
+// The v2 ledger migration rewrites every bill, payment and expense. It must never
+// run from an automatic build (preview deploys share the production database).
+// Run it deliberately — see scripts/redesign/README.md — or set V2_MIGRATION_APPROVED=true
+// on the one deployment that should apply it.
+{
+  const status = spawnSync('npx prisma migrate status', { shell: true, encoding: 'utf8' })
+  const out = `${status.stdout ?? ''}${status.stderr ?? ''}`
+  // Fail closed: anything other than "up to date" (pending migrations, un-baselined DB,
+  // status error) may lead to the v2 migration being applied.
+  const upToDate = /Database schema is up to date/i.test(out)
+  if (!upToDate && process.env.V2_MIGRATION_APPROVED !== 'true') {
+    console.error(
+      '\n[migrate] ✋ The v2 ledger migration is pending on this database and has not been approved.' +
+      '\n[migrate] Build stopped so production money data is not migrated by accident.' +
+      '\n[migrate] Follow scripts/redesign/README.md, or set V2_MIGRATION_APPROVED=true for this deploy.\n'
+    )
+    process.exit(1)
+  }
+}
+
 // First attempt at migrate deploy
 const first = attempt('npx prisma migrate deploy')
 

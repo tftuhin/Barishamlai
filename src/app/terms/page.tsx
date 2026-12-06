@@ -1,23 +1,8 @@
-import { PublicLayout } from '@/components/layout/PublicLayout'
-
-function H2({ children }: { children: React.ReactNode }) {
-  return <h2 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--land-text)', margin: '2.25rem 0 0.75rem' }}>{children}</h2>
-}
-function P({ children }: { children: React.ReactNode }) {
-  return <p style={{ fontSize: 15, color: 'var(--land-muted)', lineHeight: 1.85, margin: '0 0 1rem' }}>{children}</p>
-}
-function Li({ children }: { children: React.ReactNode }) {
-  return <li style={{ fontSize: 15, color: 'var(--land-muted)', lineHeight: 1.85, marginBottom: '0.4rem' }}>{children}</li>
-}
+import { LegalPage, H2, P, Li } from '@/components/site/PageParts'
 
 export default function TermsPage() {
   return (
-    <PublicLayout>
-      <div style={{ maxWidth: 780, margin: '0 auto', padding: '4rem 1.5rem 6rem' }}>
-        <span style={{ display: 'inline-block', padding: '4px 14px', borderRadius: 20, background: 'rgba(29,158,117,0.12)', border: '1px solid rgba(29,158,117,0.25)', fontSize: 12, fontWeight: 700, color: 'var(--pub-brand, #1D9E75)', letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: '1.25rem' }}>Legal</span>
-        <h1 style={{ fontSize: 'clamp(1.75rem, 4vw, 2.5rem)', fontWeight: 800, color: 'var(--land-text)', margin: '0 0 0.5rem', lineHeight: 1.2 }}>Terms of Service</h1>
-        <p style={{ fontSize: 13, color: 'var(--land-muted)', marginBottom: '3rem' }}>Last updated: January 1, 2025</p>
-        <div style={{ borderTop: '1px solid var(--land-border)', paddingTop: '2.5rem' }}>
+    <LegalPage title="Terms of Service" updated="January 1, 2025">
           <P>By accessing or using Bari Shamlai (&quot;the Service&quot;), you agree to be bound by these Terms of Service. Please read them carefully before using the platform.</P>
 
           <H2>1. Acceptance of Terms</H2>
@@ -25,7 +10,7 @@ export default function TermsPage() {
 
           <H2>2. Use of the Service</H2>
           <P>Bari Shamlai is a building management platform. You may use the Service only for lawful purposes. You agree not to:</P>
-          <ul style={{ paddingLeft: '1.5rem', marginBottom: '1rem' }}>
+          <ul>
             <Li>Use the Service to engage in fraudulent or deceptive practices</Li>
             <Li>Upload or transmit harmful, illegal, or offensive content</Li>
             <Li>Attempt to gain unauthorized access to other accounts or systems</Li>
@@ -56,8 +41,6 @@ export default function TermsPage() {
 
           <H2>10. Contact</H2>
           <P>For questions about these Terms, contact us at support@barishamlai.app.</P>
-        </div>
-      </div>
-    </PublicLayout>
+    </LegalPage>
   )
 }

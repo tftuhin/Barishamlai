@@ -1,4 +1,16 @@
-// prisma/schema.prisma
+// prisma/schema.prisma — Bari Shamlai v2
+//
+// Money model (v2):
+//   • Every amount is an integer number of paisa (BigInt). No floats touch money.
+//   • Bills are receivables. A bill's paidPaisa is the sum of its *active* payment allocations.
+//   • LedgerEntry is the single source of truth for fund cash. Balance(fund) = Σ amountPaisa.
+//     Collections (+), expenses (−), owner rent payouts (−), reversals and adjustments (±).
+//   • Unapplied money on a payment (amountPaisa − Σ active allocations) is a unit credit.
+//   • A CLOSED BillingPeriod is locked: nothing may be posted into it.
+//
+// The pre-v2 tables and columns are preserved in the `v1_archive` Postgres schema by the
+// 20261203000000_v2_ledger migration, for audit.
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -13,9 +25,9 @@ datasource db {
 enum Role {
   DEVELOPER
   ADMIN
-  PRESIDENT   // read-only admin access
-  SECRETARY   // read-only admin access
-  MEMBER      // read-only admin access (same as PRESIDENT)
+  PRESIDENT // committee: read-only
+  SECRETARY // committee: read-only
+  MEMBER    // committee: read-only
   OWNER
   TENANT
 }
@@ -30,15 +42,17 @@ enum BillType {
   COMMUNITY_SECURITY
 }
 
-enum PaymentStatus {
-  PENDING
-  PAID
-  OVERDUE
+enum BillKind {
+  REGULAR // issued for a billing period
+  OPENING // arrears carried in when the building started using the app
+  ADHOC   // one-off charge (repair contribution, fine, special levy)
 }
 
-enum UnitStatus {
-  OCCUPIED
-  VACANT
+enum BillStatus {
+  OPEN
+  PARTIAL
+  PAID
+  VOID
 }
 
 enum OccupancyType {
@@ -46,11 +60,6 @@ enum OccupancyType {
   TENANT_OCCUPIED
   VACANT
   MERGED
-}
-
-enum ServiceChargeType {
-  STANDARD
-  SPECIAL
 }
 
 enum ExpenseCategory {
@@ -63,20 +72,7 @@ enum ExpenseCategory {
   OTHER
 }
 
-// Which income bucket this expense is charged against
-enum ExpenseSource {
-  GAS
-  SERVICE_CHARGE
-  WATER
-  GARBAGE
-  COMMUNITY_SECURITY
-  RENT
-  GENERAL
-}
-
-// Granular categories for module-specific expenses
 enum ServiceExpenseCategory {
-  // Service charge module expenses
   SECURITY_GUARD_SALARY
   CARETAKER_SALARY
   CLEANER_SALARY
@@ -86,17 +82,13 @@ enum ServiceExpenseCategory {
   SC_MAINTENANCE
   DIESEL
   SMALL_REPAIR
-  // Gas module expenses
   GAS_CYLINDER
-  // Water module expenses
   WATER_BILL_PAYMENT
-  // Garbage module expenses
   GARBAGE_PAYMENT
-  // Community security expenses
   COMMUNITY_SECURITY_PAYMENT
 }
 
-// Fund types for opening balance tracking
+// A fund is a pot of cash the committee holds. RENT is fiduciary: it belongs to flat owners.
 enum FundType {
   SERVICE_CHARGE
   GAS
@@ -105,6 +97,52 @@ enum FundType {
   COMMUNITY_SECURITY
   RENT
   GENERAL
+}
+
+enum LedgerKind {
+  OPENING    // cash in hand when the building started
+  COLLECTION // payment applied to a bill
+  EXPENSE    // money spent from a fund
+  PAYOUT     // rent handed over to a flat owner
+  TRANSFER   // move cash between funds (pair of entries)
+  REVERSAL   // undo of an earlier entry
+  ADJUSTMENT // manual correction with a reason
+}
+
+enum PaymentMethod {
+  CASH
+  BKASH
+  NAGAD
+  BANK_TRANSFER
+  CARD
+  ADJUSTMENT
+  LEGACY_IMPORT
+}
+
+enum PaymentVerificationStatus {
+  PENDING_REVIEW
+  VERIFIED
+  REJECTED
+  REVERSED
+}
+
+enum PeriodStatus {
+  OPEN
+  CLOSING
+  CLOSED
+}
+
+// How a charge module works out each flat's monthly amount.
+enum ChargeMode {
+  RENT    // each tenant flat's own rent (committee-managed)
+  FIXED   // same amount every month (occupied / vacant rate) — issued automatically on the 1st
+  METERED // units used × unit price, entered each month
+  SPLIT   // one total bill entered each month, divided evenly across occupied flats
+}
+
+enum MeterType {
+  GAS
+  WATER
 }
 
 enum JoinRequestStatus {
@@ -133,9 +171,9 @@ enum InvitationStatus {
 
 enum BuildingStatus {
   ACTIVE
-  LOCKED   // read-only warning; dashboard accessible but changes disabled
-  BLOCKED  // access denied pending review
-  BANNED   // permanent account ban
+  LOCKED  // read-only
+  BLOCKED // access denied pending review
+  BANNED
 }
 
 enum SubscriptionStatus {
@@ -147,48 +185,45 @@ enum SubscriptionStatus {
 
 // ── Building (tenant root) ─────────────────────────────────────
 model Building {
-  id              String          @id @default(cuid())
+  id              String         @id @default(cuid())
   name            String
   address         String?
-  plan            BuildingPlan    @default(FREE)
-  tier            BuildingTier?   // null = FREE plan
+  plan            BuildingPlan   @default(FREE)
+  tier            BuildingTier?
   premiumUntil    DateTime?
-  status          BuildingStatus  @default(ACTIVE)
-  statusNote      String?         // developer note for lock/block/ban
+  status          BuildingStatus @default(ACTIVE)
+  statusNote      String?
   statusUpdatedAt DateTime?
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
 
-  users                User[]
-  units                Unit[]
-  bills                Bill[]
-  expenses             Expense[]
-  messages             Message[]
-  config               BuildingConfig?
-  joinRequests         JoinRequest[]
-  invitations          Invitation[]
-  subscriptionPayments SubscriptionPayment[]
-  fundBalances         FundBalance[]
-  unitOpeningBalances  UnitOpeningBalance[]
-  userBuildings        UserBuilding[]
+  users                 User[]
+  units                 Unit[]
+  bills                 Bill[]
+  expenses              Expense[]
+  messages              Message[]
+  config                BuildingConfig?
+  joinRequests          JoinRequest[]
+  invitations           Invitation[]
+  subscriptionPayments  SubscriptionPayment[]
+  userBuildings         UserBuilding[]
   multiPropertyRequests MultiPropertyRequest[]
-  monthlySetups        MonthlySetup[]
-  payments             Payment[]
-  financialEvents      FinancialEvent[]
-  adjustments          Adjustment[]
-  periodCloses         PeriodClose[]
-  meterReadings        MeterReading[]
-  auditLogs            AuditLog[]
+  payments              Payment[]
+  ledger                LedgerEntry[]
+  periods               BillingPeriod[]
+  meterReadings         MeterReading[]
+  auditLogs             AuditLog[]
+  chargeModules         ChargeModule[]
+  chargeEntries         ChargeEntry[]
 }
 
-// ── Users ──────────────────────────────────────────────────────
 model User {
   id                  String    @id @default(cuid())
   name                String
   email               String    @unique
   password            String
   phone               String?
-  profileImage        String?   // data URL or external URL
+  profileImage        String?
   passwordResetToken  String?   @unique
   passwordResetExpiry DateTime?
   role                Role      @default(TENANT)
@@ -197,57 +232,53 @@ model User {
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
 
-  ownedUnits       Unit[]    @relation("UnitOwner")
-  tenantUnit       Unit?     @relation("UnitTenant")
-  sentMessages     Message[] @relation("MessageSender")
-  receivedMessages MessageRecipient[]
-  receiptsIssued   Receipt[] @relation("ReceiptIssuer")
-  receiptsReceived Receipt[] @relation("ReceiptRecipient")
-  joinRequests     JoinRequest[]
-  sentInvitations  Invitation[] @relation("InvitationSender")
-  userBuildings    UserBuilding[]
+  ownedUnits            Unit[]                 @relation("UnitOwner")
+  tenantUnit            Unit?                  @relation("UnitTenant")
+  sentMessages          Message[]              @relation("MessageSender")
+  receivedMessages      MessageRecipient[]
+  joinRequests          JoinRequest[]
+  sentInvitations       Invitation[]           @relation("InvitationSender")
+  userBuildings         UserBuilding[]
   multiPropertyRequests MultiPropertyRequest[]
 }
 
 // ── Units ──────────────────────────────────────────────────────
 model Unit {
-  id                String     @id @default(cuid())
-  number            String
-  floor             Int
-  area              Float?
-  monthlyRent       Float
-  status            UnitStatus @default(OCCUPIED)
-  isOwnerOccupied   Boolean    @default(false)  // owner lives here — no rent charged
-  customServiceCharge Float?    // overrides building-level rate when set
+  id                 String        @id @default(cuid())
+  buildingId         String
+  building           Building      @relation(fields: [buildingId], references: [id])
+  number             String
+  floor              Int
+  area               Float?
+  occupancy          OccupancyType @default(TENANT_OCCUPIED)
+  monthlyRentPaisa   BigInt        @default(0)
+  // Overrides the building service-charge rate for this flat (e.g. penthouse).
+  serviceChargePaisa BigInt?
+  // True when the committee collects rent for the owner (fiduciary RENT fund).
+  rentManaged        Boolean       @default(true)
+
   ownerContactName  String?
   ownerPhone        String?
+  ownerEmail        String?
   tenantContactName String?
   tenantPhone       String?
+  tenantEmail       String?
   tenantNid         String?
-
-  occupancyType       OccupancyType     @default(TENANT_OCCUPIED)
-  serviceChargeType   ServiceChargeType @default(STANDARD)
-  skipRentModule      Boolean           @default(false)
-  ownerEmail          String?
-  tenantEmail         String?
-  tenantMoveInDate    DateTime?
-
-  buildingId String?
-  building   Building? @relation(fields: [buildingId], references: [id])
+  tenantMoveInDate  DateTime?
 
   ownerId  String?
   tenantId String? @unique
-  owner    User?   @relation("UnitOwner",  fields: [ownerId],  references: [id])
+  owner    User?   @relation("UnitOwner", fields: [ownerId], references: [id])
   tenant   User?   @relation("UnitTenant", fields: [tenantId], references: [id])
 
   mergedWithUnitId String?
   mergedWith       Unit?   @relation("MergedUnits", fields: [mergedWithUnitId], references: [id], onDelete: SetNull, onUpdate: Cascade)
   mergedUnits      Unit[]  @relation("MergedUnits")
 
-  bills           Bill[]
-  receipts        Receipt[]
-  openingBalances UnitOpeningBalance[]
-  meterReadings   MeterReading[]
+  bills         Bill[]
+  payments      Payment[]
+  meterReadings MeterReading[]
+  ledger        LedgerEntry[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -255,340 +286,74 @@ model Unit {
   @@unique([buildingId, number])
 }
 
-// ── Bills ──────────────────────────────────────────────────────
+// ── Bills (receivables) ────────────────────────────────────────
 model Bill {
-  id           String        @id @default(cuid())
-  unitId       String
-  unit         Unit          @relation(fields: [unitId], references: [id])
-  buildingId   String?
-  building     Building?     @relation(fields: [buildingId], references: [id])
-  type         BillType
-  amount       Float
-  month        Int
-  year         Int
-  dueDate      DateTime
-  status       PaymentStatus @default(PENDING)
-  paidAt       DateTime?
+  id                  String     @id @default(cuid())
+  buildingId          String
+  building            Building   @relation(fields: [buildingId], references: [id])
+  unitId              String
+  unit                Unit       @relation(fields: [unitId], references: [id])
+  // Charge-module code: RENT, SERVICE_CHARGE, GAS, WATER, GARBAGE, COMMUNITY_SECURITY or a custom C_… code
+  type                String
+  kind                BillKind   @default(REGULAR)
+  month               Int
+  year                Int
+  amountPaisa         BigInt
+  // Cached Σ of active allocations. Maintained only by src/server/payments.ts.
+  paidPaisa           BigInt     @default(0)
+  status              BillStatus @default(OPEN)
+  dueDate             DateTime
+  paidAt              DateTime?
   note                String?
   meterReading        Float?
   openingMeterReading Float?
+  // Units consumed, for metered modules (gas m³, electricity kWh …)
+  usageUnits          Float?
+  issuedById          String?
+  voidedAt            DateTime?
+  voidReason          String?
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
 
-  receipt Receipt?
   allocations PaymentAllocation[]
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@unique([unitId, type, month, year])
-  @@index([buildingId, month, year])
+  @@unique([unitId, type, kind, month, year])
+  @@index([buildingId, year, month])
+  @@index([buildingId, status])
 }
 
-// ── Receipts ───────────────────────────────────────────────────
-model Receipt {
-  id          String   @id @default(cuid())
-  billId      String   @unique
-  bill        Bill     @relation(fields: [billId], references: [id])
-  unitId      String
-  unit        Unit     @relation(fields: [unitId], references: [id])
-  issuedById  String
-  issuedBy    User     @relation("ReceiptIssuer",   fields: [issuedById],  references: [id])
-  recipientId String
-  recipient   User     @relation("ReceiptRecipient", fields: [recipientId], references: [id])
-  amount      Float
-  pdfUrl      String?
-  sentEmail   Boolean  @default(false)
-  createdAt   DateTime @default(now())
-}
-
-// ── Expenses ───────────────────────────────────────────────────
-model Expense {
-  id              String                  @id @default(cuid())
-  title           String
-  amount          Float
-  category        ExpenseCategory
-  serviceCategory ServiceExpenseCategory? // set for SC or Gas module expenses
-  incomeSource    ExpenseSource           @default(GENERAL)
-  date            DateTime
-  description     String?
-  month           Int
-  year            Int
-  buildingId      String?
-  building        Building?               @relation(fields: [buildingId], references: [id])
-  createdAt       DateTime                @default(now())
-  updatedAt       DateTime                @updatedAt
-
-  @@index([buildingId, month, year])
-}
-
-// ── BuildingConfig ─────────────────────────────────────────────
-model BuildingConfig {
-  id                        String   @id           // equals buildingId
-  building                  Building @relation(fields: [id], references: [id])
-  featureRent               Boolean  @default(true)
-  featureElectricity        Boolean  @default(true)
-  featureGas                Boolean  @default(true)
-  featureLift               Boolean  @default(false)
-  featureSecurityGuard      Boolean  @default(false)
-  featureGarbage            Boolean  @default(false)
-  featureServiceCharge      Boolean  @default(true)
-  featureWater              Boolean  @default(false)
-  featureCommunitySecurity  Boolean  @default(false)
-  serviceChargeOccupied     Float    @default(0)
-  serviceChargeVacant       Float    @default(0)
-  gasUnitRate               Float    @default(0)
-  garbageRate               Float    @default(0)   // fixed rate per unit per month
-  communitySecurityRate     Float    @default(0)   // fixed rate per unit per month
-  onboardingComplete        Boolean  @default(false)
-  updatedAt                 DateTime @updatedAt
-}
-
-// ── Monthly Module Setup ───────────────────────────────────────
-// Stores per-month admin-confirmed values for water billing and
-// SC occupancy confirmation. One row per building per month/year.
-model MonthlySetup {
-  id                    String   @id @default(cuid())
-  buildingId            String
-  building              Building @relation(fields: [buildingId], references: [id])
-  month                 Int
-  year                  Int
-  // Water module
-  waterBillTotal        Float?   // total WASA bill for this month
-  waterOccupied         Int?     // confirmed occupied flat count for water division
-  waterBillsGenerated   Boolean  @default(false)
-  // Service charge module
-  scOccupancyConfirmed  Boolean  @default(false)
-  scBillsGenerated      Boolean  @default(false)
-  // Garbage module
-  garbageBillsGenerated Boolean  @default(false)
-  // Community security module
-  csBillsGenerated      Boolean  @default(false)
-  createdAt             DateTime @default(now())
-  updatedAt             DateTime @updatedAt
-
-  @@unique([buildingId, month, year])
-}
-
-// ── Messages ───────────────────────────────────────────────────
-model Message {
-  id         String   @id @default(cuid())
-  senderId   String
-  sender     User     @relation("MessageSender", fields: [senderId], references: [id])
-  buildingId String?
-  building   Building? @relation(fields: [buildingId], references: [id])
-  subject    String
-  body       String   @db.Text
-  isGlobal   Boolean  @default(false)
-  createdAt  DateTime @default(now())
-
-  recipients MessageRecipient[]
-}
-
-model MessageRecipient {
-  id        String   @id @default(cuid())
-  messageId String
-  message   Message  @relation(fields: [messageId], references: [id])
-  userId    String
-  user      User     @relation(fields: [userId], references: [id])
-  readAt    DateTime?
-  createdAt DateTime @default(now())
-
-  @@unique([messageId, userId])
-}
-
-// ── Join Requests ──────────────────────────────────────────────
-// When an OWNER or TENANT registers with a building ID, a JoinRequest
-// is created. The admin approves or rejects it.
-model JoinRequest {
-  id         String            @id @default(cuid())
-  userId     String
-  buildingId String
-  role       Role
-  status     JoinRequestStatus @default(PENDING)
-  createdAt  DateTime          @default(now())
-  updatedAt  DateTime          @updatedAt
-
-  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  building Building @relation(fields: [buildingId], references: [id])
-}
-
-// ── Subscription Payments ──────────────────────────────────────
-// Tracks SSLCommerz payments for plan upgrades/renewals.
-model SubscriptionPayment {
-  id          String             @id @default(cuid())
-  buildingId  String
-  building    Building           @relation(fields: [buildingId], references: [id])
-  tier        BuildingTier
-  months      Int                @default(1)
-  amount      Float              // total amount charged (BDT)
-  tranId      String             @unique  // our unique transaction ID sent to SSLCommerz
-  valId       String?            // SSLCommerz validation ID on success
-  status      SubscriptionStatus @default(PENDING)
-  createdAt   DateTime           @default(now())
-  completedAt DateTime?
-}
-
-// ── Fund Opening Balances ──────────────────────────────────────
-// Stores the opening cash balance per fund at time of migration.
-// One row per fund type per building. Missing row = zero balance.
-model FundBalance {
-  id         String    @id @default(cuid())
-  buildingId String
-  building   Building  @relation(fields: [buildingId], references: [id])
-  fundType   FundType
-  amount     Float     // positive = surplus, negative = deficit
-  note       String?
-  setAt      DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
-
-  @@unique([buildingId, fundType])
-}
-
-// ── Unit Opening Balances ──────────────────────────────────────
-// Per-unit opening due/advance at time of migration.
-// Positive = tenant owes; negative = tenant has credit/advance.
-model UnitOpeningBalance {
-  id         String    @id @default(cuid())
-  unitId     String
-  unit       Unit      @relation(fields: [unitId], references: [id])
-  buildingId String
-  building   Building  @relation(fields: [buildingId], references: [id])
-  billType   BillType
-  amount     Float
-  note       String?
-  setAt      DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
-
-  @@unique([unitId, billType])
-}
-
-// ── Multi-Property Access ──────────────────────────────────────
-// Links an admin user to additional buildings they manage beyond their
-// primary buildingId. Used for multi-property switching.
-model UserBuilding {
-  id         String   @id @default(cuid())
-  userId     String
-  buildingId String
-  createdAt  DateTime @default(now())
-
-  user     User     @relation(fields: [userId],     references: [id], onDelete: Cascade)
-  building Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
-
-  @@unique([userId, buildingId])
-}
-
-// ── Multi-Property Activation Requests ────────────────────────
-// When an admin on FREE/STANDARD wants to add a second property,
-// they submit a request. Developer reviews and approves manually.
-model MultiPropertyRequest {
-  id                  String   @id @default(cuid())
-  userId              String
-  buildingId          String
-  phone               String
-  totalProperties     Int
-  totalFlats          Int
-  approvedProperties  Int?      // set by developer on approval; defaults to totalProperties
-  status              String   @default("PENDING")  // PENDING | APPROVED | REJECTED
-  note                String?
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
-
-  user     User     @relation(fields: [userId],     references: [id])
-  building Building @relation(fields: [buildingId], references: [id])
-}
-
-// ── Invitations ────────────────────────────────────────────────
-// Admin pre-invites a user by email. The token is shared with the
-// invitee, who uses it during signup to be auto-approved.
-model Invitation {
-  id          String           @id @default(cuid())
-  email       String
-  buildingId  String
-  role        Role
-  token       String           @unique @default(cuid())
-  status      InvitationStatus @default(PENDING)
-  expiresAt   DateTime
-  invitedById String
-  createdAt   DateTime         @default(now())
-
-  building  Building @relation(fields: [buildingId], references: [id])
-  invitedBy User     @relation("InvitationSender", fields: [invitedById], references: [id])
-}
-
-// ── Financial Ledger & Payments (Gate G2 - T06) ──────────────────
-
-enum PaymentMethod {
-  CASH
-  BKASH
-  NAGAD
-  BANK_TRANSFER
-  CARD
-  ADJUSTMENT
-}
-
-enum PaymentVerificationStatus {
-  PENDING_REVIEW
-  VERIFIED
-  REJECTED
-  REVERSED
-}
-
-enum PeriodStatus {
-  OPEN
-  CLOSING
-  CLOSED
-}
-
-enum FinancialEventType {
-  BILL_ISSUED
-  PAYMENT_RECEIVED
-  PAYMENT_ALLOCATED
-  PAYMENT_REVERSED
-  EXPENSE_POSTED
-  ADJUSTMENT_APPLIED
-  OPENING_BALANCE
-  PERIOD_CLOSED
-}
-
-enum FinancialDirection {
-  INFLOW
-  OUTFLOW
-}
-
-enum AdjustmentKind {
-  CREDIT
-  DEBIT
-  VOID
-  REFUND
-  CORRECTION
-}
-
-enum MeterType {
-  GAS
-  WATER
-}
-
+// ── Payments (cash received) ───────────────────────────────────
 model Payment {
   id                  String                    @id @default(cuid())
+  receiptNo           Int                       @unique @default(autoincrement())
   buildingId          String
+  building            Building                  @relation(fields: [buildingId], references: [id])
+  unitId              String?
+  unit                Unit?                     @relation(fields: [unitId], references: [id])
+  payerName           String?
   amountPaisa         BigInt
+  // The bill type this payment was collected for. It only ever pays that type's bills; any extra is
+  // an advance for that type. Null on imported history, which may settle any type.
+  billType            String?
   currency            String                    @default("BDT")
   method              PaymentMethod
   externalReference   String?
   receivedAt          DateTime                  @default(now())
   receivedByUserId    String?
-  verificationStatus  PaymentVerificationStatus @default(PENDING_REVIEW)
+  verificationStatus  PaymentVerificationStatus @default(VERIFIED)
   verifiedByUserId    String?
-  proofAttachmentId   String?
   reversalOfPaymentId String?
+  reversedAt          DateTime?
+  reversalReason      String?
   notes               String?
   createdAt           DateTime                  @default(now())
   updatedAt           DateTime                  @updatedAt
 
-  building    Building            @relation(fields: [buildingId], references: [id])
   allocations PaymentAllocation[]
 
-  @@index([buildingId, verificationStatus])
   @@index([buildingId, receivedAt])
+  @@index([buildingId, billType, receivedAt])
+  @@index([unitId])
 }
 
 model PaymentAllocation {
@@ -602,83 +367,96 @@ model PaymentAllocation {
   voidReason      String?
 
   payment Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
-  bill    Bill    @relation(fields: [billId],    references: [id], onDelete: Restrict)
+  bill    Bill    @relation(fields: [billId], references: [id], onDelete: Restrict)
 
   @@index([paymentId])
   @@index([billId])
 }
 
-model FinancialEvent {
-  id              String             @id @default(cuid())
+// ── Expenses ───────────────────────────────────────────────────
+model Expense {
+  id              String                  @id @default(cuid())
   buildingId      String
-  fund            FundType
-  eventType       FinancialEventType
+  building        Building                @relation(fields: [buildingId], references: [id])
+  title           String
   amountPaisa     BigInt
-  direction       FinancialDirection
-  effectiveAt     DateTime
-  entityType      String
-  entityId        String
-  createdByUserId String?
-  reason          String?
-  idempotencyKey  String?
-  createdAt       DateTime           @default(now())
+  fund            String                  @default("SERVICE_CHARGE") // fund code (built-in or custom module code)
+  category        ExpenseCategory
+  serviceCategory ServiceExpenseCategory?
+  date            DateTime
+  month           Int
+  year            Int
+  payee           String?
+  description     String?
+  createdById     String?
+  voidedAt        DateTime?
+  voidReason      String?
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
 
-  building Building @relation(fields: [buildingId], references: [id])
+  @@index([buildingId, year, month])
+}
+
+// ── Ledger: the only source of fund balances ──────────────────
+model LedgerEntry {
+  id             String     @id @default(cuid())
+  buildingId     String
+  building       Building   @relation(fields: [buildingId], references: [id])
+  fund           String // SERVICE_CHARGE … GENERAL, RENT, or a custom module code
+  kind           LedgerKind
+  amountPaisa    BigInt // signed: + money in, − money out
+  occurredAt     DateTime
+  periodYear     Int
+  periodMonth    Int
+  unitId         String?
+  unit           Unit?      @relation(fields: [unitId], references: [id])
+  sourceType     String // PaymentAllocation | Expense | Payout | Opening | Adjustment | Transfer
+  sourceId       String
+  memo           String?
+  createdById    String?
+  reversesId     String?    @unique
+  idempotencyKey String?
+  createdAt      DateTime   @default(now())
 
   @@unique([buildingId, idempotencyKey])
-  @@index([buildingId, fund, effectiveAt])
+  @@index([buildingId, fund, occurredAt])
+  @@index([buildingId, periodYear, periodMonth])
+  @@index([sourceType, sourceId])
 }
 
-model Adjustment {
-  id                 String         @id @default(cuid())
-  buildingId         String
-  kind               AdjustmentKind
-  amountPaisa        BigInt
-  originalEntityType String
-  originalEntityId   String
-  reason             String
-  requestedByUserId  String?
-  approvedByUserId   String?
-  effectiveAt        DateTime       @default(now())
-  createdAt          DateTime       @default(now())
+// ── Billing periods (the monthly close) ───────────────────────
+model BillingPeriod {
+  id             String       @id @default(cuid())
+  buildingId     String
+  building       Building     @relation(fields: [buildingId], references: [id])
+  year           Int
+  month          Int
+  status         PeriodStatus @default(OPEN)
+  waterBillPaisa BigInt? // WASA bill to divide across occupied flats
+  issued         String[]     @default([]) // module codes issued for this month
+  closedAt       DateTime?
+  closedById     String?
+  snapshot       Json? // frozen period report at close
+  notes          String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
 
-  building Building @relation(fields: [buildingId], references: [id])
-
-  @@index([buildingId, effectiveAt])
-}
-
-model PeriodClose {
-  id                 String       @id @default(cuid())
-  buildingId         String
-  periodYear         Int
-  periodMonth        Int
-  status             PeriodStatus @default(OPEN)
-  preparedByUserId   String?
-  approvedByUserId   String?
-  closedAt           DateTime?
-  reportSnapshotHash String?
-  notes              String?
-  createdAt          DateTime     @default(now())
-  updatedAt          DateTime     @updatedAt
-
-  building Building @relation(fields: [buildingId], references: [id])
-
-  @@unique([buildingId, periodYear, periodMonth])
+  @@unique([buildingId, year, month])
 }
 
 model MeterReading {
-  id                 String    @id @default(cuid())
-  buildingId         String
-  unitId             String
-  meterType          MeterType
-  meterIdentifier    String?
-  reading            Float
-  readAt             DateTime
-  photoAttachmentId  String?
-  enteredByUserId    String?
-  approvedByUserId   String?
-  replacesReadingId  String?
-  createdAt          DateTime  @default(now())
+  id                String    @id @default(cuid())
+  buildingId        String
+  unitId            String
+  meterType         MeterType
+  meterIdentifier   String?
+  reading           Float
+  readAt            DateTime
+  photoAttachmentId String?
+  enteredByUserId   String?
+  approvedByUserId  String?
+  replacesReadingId String?
+  createdAt         DateTime  @default(now())
 
   building Building @relation(fields: [buildingId], references: [id])
   unit     Unit     @relation(fields: [unitId], references: [id])
@@ -703,3 +481,163 @@ model AuditLog {
   @@index([buildingId, createdAt])
 }
 
+// ── Configuration ──────────────────────────────────────────────
+model BuildingConfig {
+  id                       String   @id // equals buildingId
+  building                 Building @relation(fields: [id], references: [id])
+  featureRent              Boolean  @default(true)
+  featureServiceCharge     Boolean  @default(true)
+  featureGas               Boolean  @default(true)
+  featureWater             Boolean  @default(false)
+  featureGarbage           Boolean  @default(false)
+  featureCommunitySecurity Boolean  @default(false)
+  serviceChargeOccupiedPaisa BigInt @default(0)
+  serviceChargeVacantPaisa   BigInt @default(0)
+  gasRatePaisaPerUnit        BigInt @default(0) // per m³
+  garbagePaisa               BigInt @default(0)
+  communitySecurityPaisa     BigInt @default(0)
+  dueDay                   Int      @default(10) // bills fall due on this day of the period month
+  onboardingComplete       Boolean  @default(false)
+  updatedAt                DateTime @updatedAt
+}
+
+// ── Notices ────────────────────────────────────────────────────
+model Message {
+  id         String    @id @default(cuid())
+  senderId   String
+  sender     User      @relation("MessageSender", fields: [senderId], references: [id])
+  buildingId String?
+  building   Building? @relation(fields: [buildingId], references: [id])
+  subject    String
+  body       String    @db.Text
+  isGlobal   Boolean   @default(false)
+  createdAt  DateTime  @default(now())
+
+  recipients MessageRecipient[]
+}
+
+model MessageRecipient {
+  id        String    @id @default(cuid())
+  messageId String
+  message   Message   @relation(fields: [messageId], references: [id])
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@unique([messageId, userId])
+}
+
+// ── Membership & SaaS ──────────────────────────────────────────
+model JoinRequest {
+  id         String            @id @default(cuid())
+  userId     String
+  buildingId String
+  role       Role
+  status     JoinRequestStatus @default(PENDING)
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  building Building @relation(fields: [buildingId], references: [id])
+}
+
+model SubscriptionPayment {
+  id          String             @id @default(cuid())
+  buildingId  String
+  building    Building           @relation(fields: [buildingId], references: [id])
+  tier        BuildingTier
+  months      Int                @default(1)
+  amount      Float // SaaS fee in BDT (not building money)
+  tranId      String             @unique
+  valId       String?
+  status      SubscriptionStatus @default(PENDING)
+  createdAt   DateTime           @default(now())
+  completedAt DateTime?
+}
+
+model UserBuilding {
+  id         String   @id @default(cuid())
+  userId     String
+  buildingId String
+  createdAt  DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  building Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, buildingId])
+}
+
+model MultiPropertyRequest {
+  id                 String   @id @default(cuid())
+  userId             String
+  buildingId         String
+  phone              String
+  totalProperties    Int
+  totalFlats         Int
+  approvedProperties Int?
+  status             String   @default("PENDING")
+  note               String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  user     User     @relation(fields: [userId], references: [id])
+  building Building @relation(fields: [buildingId], references: [id])
+}
+
+model Invitation {
+  id          String           @id @default(cuid())
+  email       String
+  buildingId  String
+  role        Role
+  token       String           @unique @default(cuid())
+  status      InvitationStatus @default(PENDING)
+  expiresAt   DateTime
+  invitedById String
+  createdAt   DateTime         @default(now())
+
+  building  Building @relation(fields: [buildingId], references: [id])
+  invitedBy User     @relation("InvitationSender", fields: [invitedById], references: [id])
+}
+
+// ── Charge modules: every bill type a building collects ────────────────────
+// Built-in modules use the fixed codes (RENT, SERVICE_CHARGE, GAS, WATER, GARBAGE,
+// COMMUNITY_SECURITY); custom ones get a C_… code. The code is the bill type and also the
+// fund the money goes into, so every module keeps its own dues, collections and cash.
+model ChargeModule {
+  id             String     @id @default(cuid())
+  buildingId     String
+  building       Building   @relation(fields: [buildingId], references: [id])
+  code           String
+  name           String
+  builtIn        Boolean    @default(false)
+  enabled        Boolean    @default(true)
+  mode           ChargeMode
+  occupiedPaisa  BigInt     @default(0) // FIXED: per occupied flat per month
+  vacantPaisa    BigInt     @default(0) // FIXED: per vacant flat per month (0 = vacant flats not billed)
+  unitPricePaisa BigInt     @default(0) // METERED: price per unit
+  unitLabel      String? // METERED: "m³", "kWh", "units"
+  sortOrder      Int        @default(0)
+  archivedAt     DateTime?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  @@unique([buildingId, code])
+}
+
+// Monthly input for METERED (units, optional amount per flat) and SPLIT (total bill, unitId null) modules.
+model ChargeEntry {
+  id          String   @id @default(cuid())
+  buildingId  String
+  building    Building @relation(fields: [buildingId], references: [id])
+  code        String
+  year        Int
+  month       Int
+  unitId      String?
+  units       Float?
+  amountPaisa BigInt?
+  enteredById String?
+  createdAt   DateTime @default(now())
+
+  @@index([buildingId, code, year, month])
+}

@@ -1,6 +1,8 @@
 import { NextAuthOptions } from 'next-auth'
 import CredentialsProvider from 'next-auth/providers/credentials'
+import GoogleProvider from 'next-auth/providers/google'
 import bcrypt from 'bcryptjs'
+import { randomBytes } from 'crypto'
 import { prisma } from '@/lib/prisma'
 
 // Extend the built-in JWT type with our custom fields
@@ -11,6 +13,31 @@ declare module 'next-auth/jwt' {
     buildingId: string | null
     buildingName: string | null
   }
+}
+
+/** Google sign-in is offered only when both keys are set. */
+export const googleEnabled = !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET)
+
+const findByEmail = (email: string) =>
+  prisma.user.findFirst({ where: { email: { equals: email.trim(), mode: 'insensitive' } }, include: { building: { select: { id: true, name: true } } } })
+
+/**
+ * Google sign-in never creates a stranger's account. It signs in an existing user with the same email,
+ * or accepts a pending invitation sent to that email. Anyone else goes back to the login page.
+ */
+async function googleUser(email: string, name: string, picture?: string | null) {
+  const existing = await findByEmail(email)
+  if (existing) return existing
+  const match = { email: { equals: email.trim(), mode: 'insensitive' as const }, status: 'PENDING' as const }
+  const invitation = await prisma.invitation.findFirst({ where: { ...match, expiresAt: { gt: new Date() } }, orderBy: { createdAt: 'desc' } })
+  if (!invitation) return null
+  // Google users have no password; store an unguessable hash so the password form can never match it.
+  const password = await bcrypt.hash(randomBytes(32).toString('hex'), 10)
+  await prisma.$transaction([
+    prisma.user.create({ data: { name: name || email.split('@')[0], email: email.trim().toLowerCase(), password, role: invitation.role, buildingId: invitation.buildingId, profileImage: picture ?? null } }),
+    prisma.invitation.updateMany({ where: match, data: { status: 'ACCEPTED' } }),
+  ])
+  return findByEmail(email)
 }
 
 export const authOptions: NextAuthOptions = {
@@ -50,8 +77,16 @@ export const authOptions: NextAuthOptions = {
         }
       },
     }),
+    ...(googleEnabled ? [GoogleProvider({ clientId: process.env.GOOGLE_CLIENT_ID!, clientSecret: process.env.GOOGLE_CLIENT_SECRET! })] : []),
   ],
   callbacks: {
+    async signIn({ account, profile }) {
+      if (account?.provider !== 'google') return true
+      const p = profile as { email?: string; email_verified?: boolean; name?: string; picture?: string } | undefined
+      if (!p?.email || p.email_verified !== true) return '/login?error=GoogleUnverified'
+      const u = await googleUser(p.email, p.name ?? '', p.picture)
+      return u ? true : '/login?error=NoAccount'
+    },
     async redirect({ url, baseUrl }) {
       // Allow redirects to both app.barishamlai.com and barishamlai.com
       if (url.startsWith('https://app.barishamlai.com') || url.startsWith('https://barishamlai.com')) {
@@ -63,8 +98,16 @@ export const authOptions: NextAuthOptions = {
       }
       return baseUrl
     },
-    async jwt({ token, user, trigger, session }) {
-      if (user) {
+    async jwt({ token, user, account, trigger, session }) {
+      if (account?.provider === 'google' && user?.email) {
+        // `user` is the Google profile here; swap in our own account.
+        const u = await findByEmail(user.email)
+        token.id           = u?.id ?? ''
+        token.role         = u?.role ?? ''
+        token.buildingId   = u?.buildingId ?? null
+        token.buildingName = u?.building?.name ?? null
+        token.name         = u?.name ?? token.name
+      } else if (user) {
         // user is the object returned from authorize() — cast via unknown is safe here
         const u = user as typeof user & {
           role: string

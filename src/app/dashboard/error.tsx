@@ -1,55 +1,22 @@
 'use client'
-
 import { useEffect } from 'react'
+import Link from 'next/link'
+import { Ic } from '@/components/app/icons'
 
-export default function DashboardError({
-  error,
-  reset,
-}: {
-  error: Error & { digest?: string }
-  reset: () => void
-}) {
+export default function DashboardError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
-    // Log to an error reporting service in production
-    if (process.env.NODE_ENV === 'production') return
-    // eslint-disable-next-line no-console
-    console.error(error)
+    if (process.env.NODE_ENV !== 'production') console.error(error) // eslint-disable-line no-console
   }, [error])
-
   return (
-    <div style={{
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      minHeight: '60vh',
-      flexDirection: 'column',
-      gap: 16,
-      padding: '2rem',
-      textAlign: 'center',
-    }}>
-      <div style={{ fontSize: 40 }}>⚠️</div>
-      <h2 style={{ fontSize: 20, fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
-        Something went wrong
-      </h2>
-      <p style={{ fontSize: 14, color: 'var(--text-muted)', margin: 0, maxWidth: 360 }}>
-        {error.message || 'An unexpected error occurred. Please try again.'}
-      </p>
-      <button
-        onClick={reset}
-        style={{
-          marginTop: 8,
-          padding: '10px 24px',
-          borderRadius: 10,
-          background: '#1D9E75',
-          color: '#fff',
-          border: 'none',
-          fontWeight: 600,
-          fontSize: 14,
-          cursor: 'pointer',
-        }}
-      >
-        Try again
-      </button>
+    <div className="card" style={{ maxWidth: 480, margin: '10vh auto 0', padding: 28, textAlign: 'center' }}>
+      <span className="alert-ico high" style={{ width: 44, height: 44, margin: '0 auto 14px', borderRadius: 12 }}><Ic.Alert /></span>
+      <h2 style={{ fontSize: 19, fontWeight: 650 }}>This page didn’t load</h2>
+      <p className="muted mt-8" style={{ fontSize: 13.5 }}>Nothing was saved or changed. Try again — if it keeps happening, note the code below for support.</p>
+      {error.digest && <p className="faint mt-8" style={{ fontSize: 12, fontFamily: 'var(--font-mono)' }}>{error.digest}</p>}
+      <div className="row mt-16" style={{ justifyContent: 'center' }}>
+        <Link className="btn btn-secondary" href="/dashboard">Go to overview</Link>
+        <button className="btn btn-primary" onClick={reset}><Ic.Undo />Try again</button>
+      </div>
     </div>
   )
 }

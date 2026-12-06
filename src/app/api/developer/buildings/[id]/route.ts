@@ -108,37 +108,25 @@ export async function DELETE(_req: NextRequest, { params }: { params: { id: stri
 
     await prisma.$transaction(async tx => {
       // 1. Collect IDs needed for nested deletes
-      const units    = await tx.unit.findMany({ where: { buildingId: bId }, select: { id: true } })
-      const bills    = await tx.bill.findMany({ where: { buildingId: bId }, select: { id: true } })
       const messages = await tx.message.findMany({ where: { buildingId: bId }, select: { id: true } })
-      const unitIds    = units.map(u => u.id)
-      const billIds    = bills.map(b => b.id)
       const messageIds = messages.map(m => m.id)
 
-      // 2. Delete receipts (reference bills and units)
-      if (billIds.length)    await tx.receipt.deleteMany({ where: { billId: { in: billIds } } })
-
-      // 3. Delete message recipients
+      // 2. Messages
       if (messageIds.length) await tx.messageRecipient.deleteMany({ where: { messageId: { in: messageIds } } })
-
-      // 4. Delete messages
       await tx.message.deleteMany({ where: { buildingId: bId } })
 
-      // 5. Delete bills
+      // 3. Money: ledger, allocations, payments, bills, expenses, periods, meter readings, audit
+      await tx.ledgerEntry.deleteMany({ where: { buildingId: bId } })
+      await tx.paymentAllocation.deleteMany({ where: { payment: { buildingId: bId } } })
+      await tx.payment.deleteMany({ where: { buildingId: bId } })
       await tx.bill.deleteMany({ where: { buildingId: bId } })
-
-      // 6. Delete unit opening balances
-      if (unitIds.length) await tx.unitOpeningBalance.deleteMany({ where: { unitId: { in: unitIds } } })
-      await tx.unitOpeningBalance.deleteMany({ where: { buildingId: bId } })
-
-      // 7. Delete units (after bills and receipts are gone)
-      await tx.unit.deleteMany({ where: { buildingId: bId } })
-
-      // 8. Delete expenses
       await tx.expense.deleteMany({ where: { buildingId: bId } })
+      await tx.billingPeriod.deleteMany({ where: { buildingId: bId } })
+      await tx.meterReading.deleteMany({ where: { buildingId: bId } })
+      await tx.auditLog.deleteMany({ where: { buildingId: bId } })
 
-      // 9. Delete fund balances
-      await tx.fundBalance.deleteMany({ where: { buildingId: bId } })
+      // 4. Units
+      await tx.unit.deleteMany({ where: { buildingId: bId } })
 
       // 10. Delete join requests
       await tx.joinRequest.deleteMany({ where: { buildingId: bId } })

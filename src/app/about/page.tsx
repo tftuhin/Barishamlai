@@ -1,74 +1,92 @@
+'use client'
 import { PublicLayout } from '@/components/layout/PublicLayout'
+import { PageHero } from '@/components/site/PageParts'
+import { APP_URL, I, Reveal, SpotCard, Stagger, StaggerItem } from '@/components/site/primitives'
+import { BrandLogo } from '@/components/ui/BrandLogo'
 
 const values = [
-  { icon: '🏠', title: 'Built for Bangladesh', body: 'Designed from the ground up for the Bangladeshi rental market — local currency, local workflows, and Bengali language support.' },
-  { icon: '⚡', title: 'Automation First', body: 'Monthly bill generation, reminders, receipts — automated so property managers can focus on what matters.' },
-  { icon: '🔒', title: 'Secure by Default', body: 'All data is encrypted at rest and in transit using industry-standard infrastructure.' },
-  { icon: '📞', title: 'Real Support', body: 'A small, responsive team. When you have a question, a real person answers — no bots, no endless ticket queues.' },
+  { Icon: I.Heart, title: 'Built for Bangladesh', body: 'Designed from the ground up for the Bangladeshi rental market — local currency, local workflows, and Bengali language support.' },
+  { Icon: I.Zap, title: 'Automation First', body: 'Monthly bill generation, reminders, receipts — automated so property managers can focus on what matters.' },
+  { Icon: I.Shield, title: 'Secure by Default', body: 'All data is encrypted at rest and in transit using industry-standard infrastructure.' },
+  { Icon: I.Users, title: 'Real Support', body: 'A small, responsive team. When you have a question, a real person answers — no bots, no endless ticket queues.' },
 ]
 
 export default function AboutPage() {
   return (
     <PublicLayout>
-      {/* Hero */}
-      <section style={{ padding: '5rem 1.5rem 4rem', textAlign: 'center', maxWidth: 720, margin: '0 auto' }}>
-        <span style={{ display: 'inline-block', padding: '4px 14px', borderRadius: 20, background: 'rgba(29,158,117,0.12)', border: '1px solid rgba(29,158,117,0.25)', fontSize: 12, fontWeight: 700, color: 'var(--pub-brand, #1D9E75)', letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: '1.25rem' }}>
-          About Us
-        </span>
-        <h1 style={{ fontSize: 'clamp(2rem, 5vw, 3rem)', fontWeight: 800, color: 'var(--land-text)', margin: '0 0 1rem', lineHeight: 1.2 }}>
-          We make managing properties simple
-        </h1>
-        <p style={{ fontSize: '1.1rem', color: 'var(--land-muted)', lineHeight: 1.8, margin: 0 }}>
-          Bari Shamlai started because managing a building in Bangladesh was unnecessarily painful — scattered spreadsheets, missed payments, and no central record of anything. We built the tool we wished existed.
-        </p>
-      </section>
+      <PageHero
+        eyebrow="About us"
+        title={<>We make managing<br />properties <span style={{ color: 'var(--brand)' }}>simple.</span></>}
+        lead="Bari Shamlai started because managing a building in Bangladesh was unnecessarily painful — scattered spreadsheets, missed payments, and no central record of anything. We built the tool we wished existed."
+      />
 
-      {/* Mission */}
-      <section style={{ padding: '3rem 1.5rem', borderTop: '1px solid var(--land-border)', borderBottom: '1px solid var(--land-border)' }}>
-        <div style={{ maxWidth: 900, margin: '0 auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '2rem' }}>
-          <div>
-            <h2 style={{ fontSize: '1.4rem', fontWeight: 700, color: 'var(--land-text)', marginBottom: '0.75rem' }}>Our Mission</h2>
-            <p style={{ fontSize: 15, color: 'var(--land-muted)', lineHeight: 1.8 }}>
-              To give every building owner and manager in Bangladesh a modern, affordable tool to run their property — without needing an accountant, a spreadsheet expert, or a full-time administrator.
-            </p>
-          </div>
-          <div>
-            <h2 style={{ fontSize: '1.4rem', fontWeight: 700, color: 'var(--land-text)', marginBottom: '0.75rem' }}>Our Story</h2>
-            <p style={{ fontSize: 15, color: 'var(--land-muted)', lineHeight: 1.8 }}>
-              Founded in 2024, Bari Shamlai grew out of the frustration of managing a multi-unit building with nothing but a notebook and WhatsApp messages. We built something better — a platform that handles billing, payments, messaging, and reporting all in one place.
-            </p>
+      {/* Mission + story */}
+      <section className="section-tight" style={{ paddingTop: 24 }}>
+        <div className="container">
+          <div className="grid-2">
+            <Reveal style={{ display: 'flex' }}>
+              <div className="card" style={{ flex: 1, padding: 40 }}>
+                <span className="eyebrow">Our mission</span>
+                <p className="lead" style={{ marginTop: 20, color: 'var(--ink)' }}>
+                  To give every building owner and manager in Bangladesh a modern, affordable tool to run their property — without needing an accountant, a spreadsheet expert, or a full-time administrator.
+                </p>
+              </div>
+            </Reveal>
+            <Reveal delay={0.1} style={{ display: 'flex' }}>
+              <div className="card" style={{ flex: 1, padding: 40, background: 'linear-gradient(160deg, var(--g-700), var(--g-900))', border: 0, color: '#E8F5F0' }}>
+                <span className="eyebrow" style={{ color: 'var(--g-200)', background: 'rgba(93,202,165,0.1)', borderColor: 'rgba(93,202,165,0.25)' }}>Our story</span>
+                <p className="lead" style={{ marginTop: 20, color: 'rgba(232,245,240,0.85)' }}>
+                  Founded in 2024, Bari Shamlai grew out of the frustration of managing a multi-unit building with nothing but a notebook and WhatsApp messages. We built something better — a platform that handles billing, payments, messaging, and reporting all in one place.
+                </p>
+              </div>
+            </Reveal>
           </div>
         </div>
       </section>
 
       {/* Values */}
-      <section style={{ padding: '4rem 1.5rem' }}>
-        <div style={{ maxWidth: 900, margin: '0 auto' }}>
-          <h2 style={{ fontSize: '1.75rem', fontWeight: 700, color: 'var(--land-text)', textAlign: 'center', marginBottom: '2.5rem' }}>What we stand for</h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1.25rem' }}>
-            {values.map(v => (
-              <div key={v.title} style={{ background: 'var(--land-card)', border: '1px solid var(--land-border)', borderRadius: 14, padding: '1.5rem' }}>
-                <div style={{ fontSize: 28, marginBottom: '0.75rem' }}>{v.icon}</div>
-                <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--land-text)', marginBottom: '0.5rem' }}>{v.title}</h3>
-                <p style={{ fontSize: 13, color: 'var(--land-muted)', lineHeight: 1.7, margin: 0 }}>{v.body}</p>
-              </div>
-            ))}
+      <section className="section">
+        <div className="container">
+          <div className="sec-head center">
+            <Reveal><span className="eyebrow">Values</span></Reveal>
+            <Reveal delay={0.05}><h2 className="h-section">What we stand for</h2></Reveal>
           </div>
+          <Stagger className="grid-4">
+            {values.map(({ Icon, title, body }) => (
+              <StaggerItem key={title} style={{ display: 'flex' }}>
+                <SpotCard style={{ flex: 1, padding: 28 }}>
+                  <span className="icon-tile"><Icon size={20} /></span>
+                  <h3 className="h-card" style={{ marginTop: 20 }}>{title}</h3>
+                  <p className="muted" style={{ marginTop: 8, fontSize: 14.5, lineHeight: 1.65 }}>{body}</p>
+                </SpotCard>
+              </StaggerItem>
+            ))}
+          </Stagger>
         </div>
       </section>
 
       {/* Team */}
-      <section style={{ padding: '3rem 1.5rem 5rem', borderTop: '1px solid var(--land-border)' }}>
-        <div style={{ maxWidth: 900, margin: '0 auto' }}>
-          <h2 style={{ fontSize: '1.75rem', fontWeight: 700, color: 'var(--land-text)', textAlign: 'center', marginBottom: '2.5rem' }}>The team</h2>
-          <div style={{ display: 'flex', justifyContent: 'center' }}>
-            <div style={{ background: 'var(--land-card)', border: '1px solid var(--land-border)', borderRadius: 14, padding: '1.75rem 2rem', textAlign: 'center', minWidth: 200 }}>
-              <div style={{ width: 56, height: 56, borderRadius: '50%', background: 'linear-gradient(135deg,#1D9E75,#085041)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1rem', fontSize: 22, fontWeight: 800, color: '#fff' }}>T</div>
-              <p style={{ fontWeight: 700, color: 'var(--land-text)', margin: '0 0 4px' }}>Tuhin</p>
-              <p style={{ fontSize: 12, color: 'var(--pub-brand, #1D9E75)', margin: '0 0 10px', fontWeight: 600 }}>Founder & Developer</p>
-              <p style={{ fontSize: 13, color: 'var(--land-muted)', margin: 0, lineHeight: 1.6 }}>Building tools for people who actually manage buildings.</p>
-            </div>
+      <section className="section" style={{ paddingTop: 0 }}>
+        <div className="container">
+          <div className="sec-head center">
+            <Reveal><span className="eyebrow">Team</span></Reveal>
+            <Reveal delay={0.05}><h2 className="h-section">The people behind it</h2></Reveal>
           </div>
+          <Reveal style={{ display: 'flex', justifyContent: 'center' }}>
+            <SpotCard style={{ padding: 36, textAlign: 'center', width: 320 }}>
+              <div className="quote-av" style={{ width: 72, height: 72, fontSize: 26, margin: '0 auto' }}>T</div>
+              <div className="h-card" style={{ marginTop: 18 }}>Tuhin</div>
+              <div className="accent" style={{ fontSize: 13.5, fontWeight: 600, marginTop: 4 }}>Founder &amp; Developer</div>
+              <p className="muted" style={{ marginTop: 12, fontSize: 14.5 }}>Building tools for people who actually manage buildings.</p>
+            </SpotCard>
+          </Reveal>
+          <Reveal delay={0.1} style={{ textAlign: 'center', marginTop: 64 }}>
+            <div style={{ display: 'flex', justifyContent: 'center' }}><BrandLogo layout="stacked" width={280} /></div>
+            <div style={{ marginTop: 24, display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
+              <a href={`${APP_URL}/signup`} className="btn btn-primary btn-lg">Start free <I.Arrow className="arrow" /></a>
+              <a href="/contact" className="btn btn-secondary btn-lg">Talk to us</a>
+            </div>
+          </Reveal>
         </div>
       </section>
     </PublicLayout>

@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { audit } from '@/server/core'
 import { ok, created, Err, requireAuth, requirePremium } from '@/lib/api'
 import { MESSAGE_SAFE_INCLUDE, USER_PUBLIC_SELECT } from '@/lib/dto'
 
@@ -75,6 +76,7 @@ export async function POST(req: NextRequest) {
       },
       include: { recipients: true },
     })
+    await audit(prisma, { buildingId: bId, actorId: session.user.id, action: 'notice.send', entityType: 'Message', entityId: message.id, meta: { subject: message.subject, recipients: targetIds.length, everyone: Boolean(isGlobal) } })
     return created(message)
   } catch {
     return Err.internal('Failed to send message')

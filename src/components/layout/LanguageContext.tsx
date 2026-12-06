@@ -14,17 +14,35 @@ const LanguageContext = createContext<LanguageContextValue>({
   t: (k) => k,
 })
 
+/** Bangla if the device's languages include it, otherwise English. */
+export function deviceLang(): Lang {
+  if (typeof navigator === 'undefined') return 'en'
+  const list = navigator.languages?.length ? navigator.languages : [navigator.language]
+  return list.some((l) => l?.toLowerCase().startsWith('bn')) ? 'bn' : 'en'
+}
+
+/**
+ * The language follows the device until the user switches. A switch is saved on the device;
+ * switching to the device's own language clears it, so the app follows the device again.
+ */
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>('en')
 
   useEffect(() => {
-    const saved = typeof window !== 'undefined' ? localStorage.getItem('bs_lang') as Lang | null : null
-    if (saved === 'en' || saved === 'bn') setLangState(saved)
+    let saved: string | null = null
+    try { saved = localStorage.getItem('bs_lang') } catch {}
+    const l: Lang = saved === 'en' || saved === 'bn' ? saved : deviceLang()
+    setLangState(l)
+    document.documentElement.lang = l
   }, [])
 
   const setLang = (l: Lang) => {
     setLangState(l)
-    if (typeof window !== 'undefined') localStorage.setItem('bs_lang', l)
+    document.documentElement.lang = l
+    try {
+      if (l === deviceLang()) localStorage.removeItem('bs_lang')
+      else localStorage.setItem('bs_lang', l)
+    } catch {}
   }
 
   const t = (k: TranslationKey) => translate(k, lang)

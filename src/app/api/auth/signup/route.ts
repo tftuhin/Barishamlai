@@ -60,6 +60,9 @@ export async function POST(req: NextRequest) {
       })
       if (!invitation || invitation.status !== 'PENDING' || invitation.expiresAt < new Date())
         return Err.notFound('Invalid or expired invitation token')
+      // The token was emailed to one address; it can only create that account.
+      if (invitation.email.trim().toLowerCase() !== String(email).trim().toLowerCase())
+        return Err.badRequest(`This invitation was sent to ${invitation.email}. Sign up with that email address.`)
 
       const hashed = await bcrypt.hash(String(password), 10)
       const result = await prisma.$transaction(async tx => {

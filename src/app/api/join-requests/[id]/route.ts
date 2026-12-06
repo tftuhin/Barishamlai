@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { audit } from '@/server/core'
 import { ok, Err, requireAdmin } from '@/lib/api'
 
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
@@ -28,6 +29,8 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     } else {
       await prisma.joinRequest.update({ where: { id: params.id }, data: { status: 'REJECTED' } })
     }
+    const who = await prisma.user.findUnique({ where: { id: joinRequest.userId }, select: { name: true, email: true } })
+    await audit(prisma, { buildingId: joinRequest.buildingId, actorId: session.user.id, action: status === 'APPROVED' ? 'join.approve' : 'join.reject', entityType: 'JoinRequest', entityId: params.id, meta: { name: who?.name, email: who?.email, role: joinRequest.role } })
 
     return ok({ success: true })
   } catch {

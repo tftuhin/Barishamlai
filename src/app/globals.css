@@ -149,10 +149,11 @@ html[data-theme="dark"] {
   --land-grid:        rgba(29,158,117,0.06);
 }
 
-/* ── Logo: green in light mode, gray in dark mode ──────── */
-html[data-theme="dark"] .bari-logo-img {
-  filter: grayscale(1) brightness(0.82);
-}
+/* ── BrandLogo (src/components/ui/BrandLogo.tsx): ink version in light mode, light version in dark ── */
+.brand-logo img { display: block; }
+.brand-logo .brand-logo-light { display: none; }
+html[data-theme="dark"] .brand-logo .brand-logo-ink { display: none; }
+html[data-theme="dark"] .brand-logo .brand-logo-light { display: block; }
 
 /* ── Public pages: light/dark theme vars ─────────────── */
 :root {
@@ -332,4 +333,57 @@ html[data-theme="dark"] {
   .resp-grid-4   { grid-template-columns: 1fr; }
   .resp-grid-3   { grid-template-columns: 1fr; }
   .resp-grid-sum { grid-template-columns: 1fr; }
+}
+
+/* ── LogoLoader (src/components/ui/LogoLoader.tsx): animated mark while a page loads ── */
+.bs-loader {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px;
+  background: #F8FFFE;
+}
+html[data-theme="dark"] .bs-loader { background: #06120E; }
+.bs-loader-page { min-height: 70vh; width: 100%; background: transparent; }
+html[data-theme="dark"] .bs-loader-page { background: transparent; }
+.bs-loader-splash {
+  position: fixed; inset: 0; z-index: 2147483000;
+  /* appears only if loading takes > 0.2s; hides itself after 12s even if the app never hydrates */
+  opacity: 0; animation: bs-splash-in 0.3s ease-out 0.2s forwards, bs-splash-out 0.4s ease 12s forwards;
+  transition: opacity 0.35s ease, visibility 0.35s;
+}
+html[data-booted] .bs-loader-splash { animation: none; opacity: 0; visibility: hidden; pointer-events: none; }
+@keyframes bs-splash-in { to { opacity: 1; } }
+@keyframes bs-splash-out { to { opacity: 0; visibility: hidden; pointer-events: none; } }
+
+.bs-loader-mark { position: relative; width: 96px; height: 96px; display: grid; place-items: center; }
+.bs-loader-mark img { position: relative; width: 96px; height: 96px; animation: bs-float 1.8s cubic-bezier(.45,0,.55,1) infinite; }
+.bs-loader .bs-loader-light { display: none; }
+html[data-theme="dark"] .bs-loader .bs-loader-ink { display: none; }
+html[data-theme="dark"] .bs-loader .bs-loader-light { display: block; }
+@keyframes bs-float {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50%      { transform: translateY(-7px) scale(1.04); }
+}
+.bs-loader-ring {
+  position: absolute; inset: -14px; border-radius: 50%;
+  border: 2px solid rgba(29, 158, 117, 0.45);
+  animation: bs-ring 1.8s cubic-bezier(.2,.6,.3,1) infinite;
+}
+.bs-loader-ring-2 { animation-delay: 0.9s; }
+@keyframes bs-ring {
+  0%   { transform: scale(0.72); opacity: 0.9; }
+  100% { transform: scale(1.35); opacity: 0; }
+}
+.bs-loader-bar { width: 132px; height: 3px; border-radius: 3px; overflow: hidden; background: rgba(29, 158, 117, 0.15); }
+.bs-loader-bar span {
+  display: block; width: 40%; height: 100%; border-radius: 3px;
+  background: linear-gradient(90deg, #1D9E75, #2ED39A);
+  animation: bs-bar 1.2s ease-in-out infinite;
+}
+@keyframes bs-bar {
+  0%   { transform: translateX(-110%); }
+  100% { transform: translateX(260%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bs-loader-mark img, .bs-loader-ring, .bs-loader-bar span { animation: none; }
+  .bs-loader-ring { display: none; }
+  .bs-loader-bar span { width: 100%; opacity: 0.6; }
 }

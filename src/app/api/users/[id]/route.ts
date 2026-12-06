@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { audit } from '@/server/core'
 import { ok, Err, requireAdmin } from '@/lib/api'
 
 const VALID_ROLES = ['ADMIN', 'PRESIDENT', 'SECRETARY', 'MEMBER', 'OWNER', 'TENANT']
@@ -9,7 +10,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     const [session, e] = await requireAdmin()
     if (e) return e
 
-    const target = await prisma.user.findUnique({ where: { id: params.id }, select: { buildingId: true } })
+    const target = await prisma.user.findUnique({ where: { id: params.id }, select: { buildingId: true, name: true, email: true, phone: true, role: true } })
     if (!target) return Err.notFound('User not found')
     if (target.buildingId !== session.user.buildingId) return Err.forbidden()
 
@@ -30,6 +31,8 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
       },
       select: { id: true, name: true, email: true, phone: true, role: true, createdAt: true },
     })
+    const changes = (['name', 'email', 'phone', 'role'] as const).filter((k) => (target[k] ?? null) !== (updated[k] ?? null)).map((k) => ({ field: k, from: target[k] ?? null, to: updated[k] ?? null }))
+    if (changes.length) await audit(prisma, { buildingId: session.user.buildingId!, actorId: session.user.id, action: 'user.update', entityType: 'User', entityId: updated.id, meta: { name: updated.name, changes } })
     return ok(updated)
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Failed to update user'
@@ -47,7 +50,7 @@ export async function DELETE(_: NextRequest, { params }: { params: { id: string 
   // Ensure target user belongs to the admin's building
   const target = await prisma.user.findUnique({
     where: { id: params.id },
-    select: { buildingId: true },
+    select: { buildingId: true, name: true, email: true, role: true },
   })
   if (!target) return Err.notFound('User not found')
   if (target.buildingId !== session.user.buildingId)
@@ -80,12 +83,10 @@ export async function DELETE(_: NextRequest, { params }: { params: { id: string 
       // Delete join requests (also has onDelete: Cascade but be explicit)
       await tx.joinRequest.deleteMany({ where: { userId: params.id } })
 
-      // Delete receipts referencing this user
-      await tx.receipt.deleteMany({
-        where: { OR: [{ issuedById: params.id }, { recipientId: params.id }] },
-      })
+      // Money records keep the acting user's id as plain text, so they survive the user's removal.
 
       await tx.user.delete({ where: { id: params.id } })
+      await audit(tx, { buildingId: session.user.buildingId!, actorId: session.user.id, action: 'user.remove', entityType: 'User', entityId: params.id, meta: { name: target.name, email: target.email, role: target.role } })
     })
     return ok({ success: true })
   } catch {

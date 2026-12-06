@@ -9,16 +9,34 @@ interface SendEmailOptions {
 }
 
 /**
- * Sends a transactional email via Brevo.
- * Returns true if sent, false if BREVO_API_KEY is not configured (dev/test mode).
- * Throws on API error.
+ * Sends a transactional email. Provider: Resend when RESEND_API_KEY is set, otherwise Brevo when
+ * BREVO_API_KEY is set. Returns false when neither is configured (dev/test mode). Throws on API error.
  */
 export async function sendEmail(opts: SendEmailOptions): Promise<boolean> {
-  const apiKey = process.env.BREVO_API_KEY
-  if (!apiKey) return false
-
   const fromEmail = process.env.EMAIL_FROM_ADDRESS || 'noreply@barishamlai.app'
   const fromName  = process.env.EMAIL_FROM_NAME    || 'বাড়ি সামলাই'
+
+  const resendKey = process.env.RESEND_API_KEY
+  if (resendKey) {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${resendKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        from: `${fromName.replace(/[<>"]/g, '')} <${fromEmail}>`,
+        to: [opts.to],
+        subject: opts.subject,
+        html: opts.html,
+      }),
+    })
+    if (!res.ok) {
+      const j = await res.json().catch(() => ({})) as { message?: string }
+      throw new Error(`Resend send failed (${res.status}): ${j.message ?? res.statusText}`)
+    }
+    return true
+  }
+
+  const apiKey = process.env.BREVO_API_KEY
+  if (!apiKey) return false
 
   const client = new BrevoClient({ apiKey })
 
@@ -73,6 +91,7 @@ export function emailBase(opts: {
 
     <!-- Header -->
     <div style="background:linear-gradient(135deg,#1D9E75 0%,#085041 100%);padding:28px 40px 26px">
+      <img src="${appUrl()}/brand/email-badge.png" width="48" height="48" alt="Bari Shamlai" style="display:block;border:0;width:48px;height:48px;margin:0 0 14px">
       <h1 style="color:#ffffff;margin:0;font-size:20px;font-weight:700;letter-spacing:-0.01em;line-height:1.3">${safeHeading}</h1>
       ${safeSubheading ? `<p style="color:rgba(255,255,255,0.78);margin:6px 0 0;font-size:13px">${safeSubheading}</p>` : ''}
     </div>
@@ -115,3 +134,12 @@ export function detailTable(rows: Array<[string, string]>): string {
 
   return `<table style="width:100%;border-collapse:collapse;background:#F8FFFE;border-radius:10px;overflow:hidden;margin:16px 0">${rowHtml}</table>`
 }
+
+/** Public URL of the app (no trailing slash), used for links inside emails. */
+export const appUrl = () => (process.env.NEXTAUTH_URL || 'http://localhost:3000').replace(/\/$/, '')
+
+/** The link in an invitation email: opens signup pre-filled for that invitation. */
+export const inviteLink = (token: string) => `${appUrl()}/signup?token=${token}`
+
+/** True when transactional email is configured (otherwise sendEmail is a no-op). */
+export const emailEnabled = () => !!(process.env.RESEND_API_KEY || process.env.BREVO_API_KEY)

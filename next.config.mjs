@@ -2,7 +2,7 @@
 const nextConfig = {
   // Allow Prisma and bcryptjs to run in server components
   experimental: {
-    serverComponentsExternalPackages: ['@prisma/client', 'bcryptjs'],
+    serverComponentsExternalPackages: ['@prisma/client', 'bcryptjs', '@react-pdf/renderer'],
   },
 
   // Remove X-Powered-By header (saves bandwidth, minor info-leak prevention)

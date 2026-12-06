@@ -1,56 +1,69 @@
 'use client'
-import { BariShamlaiMark } from '@/components/ui/BariShamlaiLogo'
 import { useLang } from '@/components/layout/LanguageContext'
-
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? ''
-const MAIN_URL = process.env.NEXT_PUBLIC_MAIN_URL ?? ''
+import { APP_URL, MAIN_URL, Reveal } from '@/components/site/primitives'
+import { BrandLogo } from '@/components/ui/BrandLogo'
 
 export function LandingFooter() {
-  const { lang } = useLang()
+  const { lang, t } = useLang()
+
+  const cols = [
+    {
+      title: t('landFooterProduct'),
+      links: [
+        [t('landFooterFeatures'), `${MAIN_URL}/#features`],
+        [t('landFooterHowItWorks'), `${MAIN_URL}/#how`],
+        [t('landFooterPricing'), `${MAIN_URL}/#pricing`],
+        [t('landFooterFAQ'), `${MAIN_URL}/#faq`],
+        [t('landFooterBlog'), `${MAIN_URL}/blog`],
+      ],
+    },
+    {
+      title: t('landFooterAccount'),
+      links: [
+        [t('landFooterSignUp'), `${APP_URL}/signup`],
+        [t('landFooterSignIn'), `${APP_URL}/login`],
+        [t('landFooterAbout'), `${MAIN_URL}/about`],
+        [t('landFooterContact'), `${MAIN_URL}/contact`],
+      ],
+    },
+    {
+      title: t('landFooterLegal'),
+      links: [
+        [t('landFooterPrivacy'), `${MAIN_URL}/privacy`],
+        [t('landFooterTerms'), `${MAIN_URL}/terms`],
+        [t('landFooterRefund'), `${MAIN_URL}/refund`],
+        [t('landFooterDataSecurity'), `${MAIN_URL}/data-security`],
+        [t('landFooterAdPolicy'), `${MAIN_URL}/ad-policy`],
+      ],
+    },
+  ]
 
   return (
-    <footer className="footer wrap">
-      <div className="footer-grid">
-        <div className="footer-brand">
-          <div className="nav-logo" style={{ fontSize: 16 }}>
-            <BariShamlaiMark size={22} />
-            <span>{lang === 'bn' ? 'বাড়ি সামলাই' : 'Bari Shamlai'}</span>
-          </div>
-          <p>The smartest way to manage every flat, every floor, every month. Built for Bangladesh&apos;s apartment managers.</p>
+    <footer className="footer">
+      <div className="container">
+        <div className="footer-grid">
+          <Reveal className="footer-brand">
+            <a href={`${MAIN_URL}/`} className="nav-brand">
+              <BrandLogo height={72} />
+            </a>
+            <p>{t('landFooterDesc')}</p>
+          </Reveal>
+          {cols.map((c, i) => (
+            <Reveal key={c.title} className="footer-col" delay={0.06 * (i + 1)}>
+              <h4>{c.title}</h4>
+              <ul>
+                {c.links.map(([label, href]) => (
+                  <li key={href}><a href={href}>{label}</a></li>
+                ))}
+              </ul>
+            </Reveal>
+          ))}
         </div>
-        <div className="footer-col">
-          <h4>Product</h4>
-          <ul>
-            <li><a href={`${MAIN_URL}/#features`}>Features</a></li>
-            <li><a href={`${MAIN_URL}/#pricing`}>Pricing</a></li>
-            <li><a href={`${MAIN_URL}/#how`}>How it works</a></li>
-            <li><a href={`${MAIN_URL}/#faq`}>FAQ</a></li>
-          </ul>
+
+        <div className="footer-bottom">
+          <span>{t('landFooterCopyright').replace('{year}', String(new Date().getFullYear()))}</span>
+          <span className="footer-status"><i />{lang === 'bn' ? 'ঢাকায় তৈরি' : 'Made in Dhaka'}</span>
         </div>
-        <div className="footer-col">
-          <h4>Account</h4>
-          <ul>
-            <li><a href={`${APP_URL}/signup`}>Sign up</a></li>
-            <li><a href={`${APP_URL}/login`}>Sign in</a></li>
-            <li><a href={`${MAIN_URL}/about`}>About</a></li>
-            <li><a href={`${MAIN_URL}/contact`}>Contact</a></li>
-            <li><a href={`${MAIN_URL}/blog`}>Blog</a></li>
-          </ul>
-        </div>
-        <div className="footer-col">
-          <h4>Legal</h4>
-          <ul>
-            <li><a href={`${MAIN_URL}/privacy`}>Privacy</a></li>
-            <li><a href={`${MAIN_URL}/terms`}>Terms</a></li>
-            <li><a href={`${MAIN_URL}/refund`}>Refund</a></li>
-            <li><a href={`${MAIN_URL}/data-security`}>Data security</a></li>
-            <li><a href={`${MAIN_URL}/ad-policy`}>Ad policy</a></li>
-          </ul>
-        </div>
-      </div>
-      <div className="footer-bottom">
-        <span>© 2026 Bari Shamlai · All rights reserved</span>
-        <span>Made in Dhaka</span>
       </div>
     </footer>
   )

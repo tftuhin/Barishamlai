@@ -1,28 +1,13 @@
-import { PublicLayout } from '@/components/layout/PublicLayout'
-
-function H2({ children }: { children: React.ReactNode }) {
-  return <h2 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--land-text)', margin: '2.25rem 0 0.75rem' }}>{children}</h2>
-}
-function P({ children }: { children: React.ReactNode }) {
-  return <p style={{ fontSize: 15, color: 'var(--land-muted)', lineHeight: 1.85, margin: '0 0 1rem' }}>{children}</p>
-}
-function Li({ children }: { children: React.ReactNode }) {
-  return <li style={{ fontSize: 15, color: 'var(--land-muted)', lineHeight: 1.85, marginBottom: '0.4rem' }}>{children}</li>
-}
+import { LegalPage, H2, P, Li } from '@/components/site/PageParts'
 
 export default function PrivacyPage() {
   return (
-    <PublicLayout>
-      <div style={{ maxWidth: 780, margin: '0 auto', padding: '4rem 1.5rem 6rem' }}>
-        <span style={{ display: 'inline-block', padding: '4px 14px', borderRadius: 20, background: 'rgba(29,158,117,0.12)', border: '1px solid rgba(29,158,117,0.25)', fontSize: 12, fontWeight: 700, color: 'var(--pub-brand, #1D9E75)', letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: '1.25rem' }}>Legal</span>
-        <h1 style={{ fontSize: 'clamp(1.75rem, 4vw, 2.5rem)', fontWeight: 800, color: 'var(--land-text)', margin: '0 0 0.5rem', lineHeight: 1.2 }}>Privacy Policy</h1>
-        <p style={{ fontSize: 13, color: 'var(--land-muted)', marginBottom: '3rem' }}>Last updated: January 1, 2025</p>
-        <div style={{ borderTop: '1px solid var(--land-border)', paddingTop: '2.5rem' }}>
+    <LegalPage title="Privacy Policy" updated="January 1, 2025">
           <P>Bari Shamlai (&quot;we&quot;, &quot;us&quot;, &quot;our&quot;) is committed to protecting your personal information. This Privacy Policy explains how we collect, use, and safeguard data when you use our platform.</P>
 
           <H2>1. Information We Collect</H2>
           <P>We collect information you provide directly, including:</P>
-          <ul style={{ paddingLeft: '1.5rem', marginBottom: '1rem' }}>
+          <ul>
             <Li>Account information (name, email address, phone number, password)</Li>
             <Li>Building and property details you enter into the platform</Li>
             <Li>Tenant and owner information you add to your buildings</Li>
@@ -32,7 +17,7 @@ export default function PrivacyPage() {
           <P>We also collect usage data automatically — pages visited, browser type, IP address, and device information.</P>
 
           <H2>2. How We Use Your Information</H2>
-          <ul style={{ paddingLeft: '1.5rem', marginBottom: '1rem' }}>
+          <ul>
             <Li>Provide and maintain the Service</Li>
             <Li>Send transactional emails (bills, receipts, invitations, password resets)</Li>
             <Li>Respond to your support requests</Li>
@@ -64,8 +49,6 @@ export default function PrivacyPage() {
 
           <H2>10. Contact</H2>
           <P>For privacy-related questions, contact us at support@barishamlai.app.</P>
-        </div>
-      </div>
-    </PublicLayout>
+    </LegalPage>
   )
 }

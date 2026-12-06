@@ -1,6 +1,7 @@
 import type { Role } from '@prisma/client'
 import { NextRequest } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { audit } from '@/server/core'
 import { ok, created, Err, isPrismaConflict, requireAdmin } from '@/lib/api'
 import bcrypt from 'bcryptjs'
 
@@ -62,6 +63,7 @@ export async function POST(req: NextRequest) {
       },
       select: { id: true, name: true, email: true, phone: true, role: true, createdAt: true },
     })
+    await audit(prisma, { buildingId: session.user.buildingId!, actorId: session.user.id, action: 'user.create', entityType: 'User', entityId: user.id, meta: { name: user.name, email: user.email, role: user.role } })
     return created(user)
   } catch (e) {
     if (isPrismaConflict(e)) return Err.conflict('Email already exists')

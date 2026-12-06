@@ -1,11 +1,12 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { signIn, getSession } from 'next-auth/react'
+import { GoogleButton, AUTH_ERRORS } from '@/components/auth/GoogleButton'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useLang, LangToggle } from '@/components/layout/LanguageContext'
-import { BariShamlaiMark } from '@/components/ui/BariShamlaiLogo'
+import { BrandLogo } from '@/components/ui/BrandLogo'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -15,6 +16,12 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false)
   const [focusedField, setFocusedField] = useState<string | null>(null)
   const { t, lang } = useLang()
+
+  // Errors from Google sign-in come back as /login?error=Code
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get('error')
+    if (code) setError(AUTH_ERRORS[code] ?? t('loginError'))
+  }, [t])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -43,7 +50,6 @@ export default function LoginPage() {
     fontFamily: lang === 'bn' ? "var(--font-hind), var(--font-body)" : 'var(--font-body)',
   })
 
-  const appName = lang === 'bn' ? 'বাড়ি সামলাই' : 'Bari Shamlai'
 
   return (
     <div style={{
@@ -93,28 +99,11 @@ export default function LoginPage() {
             <LangToggle />
           </div>
 
-          <Link href="/" style={{ textDecoration: 'none', display: 'inline-block' }}>
-            <motion.div
-              whileHover={{ scale: 1.08, rotate: 3 }}
-              transition={{ type: 'spring', stiffness: 300, damping: 18 }}
-              style={{ marginBottom: '1rem', display: 'inline-block' }}
-            >
-              <BariShamlaiMark size={100} animated={false} variant="color" />
-            </motion.div>
-          </Link>
-          <br />
-          <Link href="/" style={{ textDecoration: 'none' }}>
-            <h1 style={{
-              fontFamily: lang === 'bn' ? "var(--font-hind), var(--font-body)" : 'var(--font-body)',
-              fontWeight: 700, fontSize: '2rem', color: '#fff',
-              margin: 0, marginBottom: '0.25rem',
-              letterSpacing: lang === 'bn' ? '0' : '-0.5px',
-            }}>
-              {appName}
-            </h1>
+          <Link href="/" style={{ textDecoration: 'none', display: 'inline-block', marginBottom: '0.75rem' }}>
+            <h1 style={{ margin: 0 }}><BrandLogo layout="stacked" tone="light" width={300} /></h1>
           </Link>
           <p style={{ color: 'rgba(255,255,255,0.5)', margin: 0, fontSize: '14px', fontFamily: lang === 'bn' ? "var(--font-hind), var(--font-body)" : 'var(--font-body)' }}>
-            {process.env.NEXT_PUBLIC_BUILDING_NAME || t('appTagline')}
+            {t('appTagline')}
           </p>
         </motion.div>
 
@@ -138,6 +127,8 @@ export default function LoginPage() {
           <p style={{ fontSize: '14px', color: 'var(--text-secondary)', marginBottom: '1.75rem', fontFamily: lang === 'bn' ? "var(--font-hind), var(--font-body)" : 'var(--font-body)' }}>
             {t('loginSubtitle')}
           </p>
+
+          <GoogleButton divider={lang === 'bn' ? 'অথবা ইমেইল দিয়ে' : 'or with email'} />
 
           <form onSubmit={handleSubmit}>
             <motion.div
