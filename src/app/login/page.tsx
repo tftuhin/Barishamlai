@@ -14,22 +14,27 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [needsActivation, setNeedsActivation] = useState(false)
+  const [resent, setResent] = useState(false)
   const [focusedField, setFocusedField] = useState<string | null>(null)
   const { t, lang } = useLang()
 
   // Errors from Google sign-in come back as /login?error=Code
   useEffect(() => {
     const code = new URLSearchParams(window.location.search).get('error')
-    if (code) setError(AUTH_ERRORS[code] ?? t('loginError'))
+    if (code) { setError(AUTH_ERRORS[code] ?? t('loginError')); if (code === 'EmailNotVerified') setNeedsActivation(true) }
   }, [t])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    setError('')
+    setError(''); setNeedsActivation(false); setResent(false)
     setLoading(true)
     const res = await signIn('credentials', { email, password, redirect: false })
     if (res?.error) {
-      setError(t('loginError'))
+      if (res.error === 'EmailNotVerified') {
+        setNeedsActivation(true)
+        setError(lang === 'bn' ? 'আপনার অ্যাকাউন্ট এখনও সক্রিয় হয়নি। ইমেইলে পাঠানো লিংকে ক্লিক করুন।' : 'Your account isn’t activated yet. Open the link we emailed you.')
+      } else setError(t('loginError'))
       setLoading(false)
     } else {
       const session = await getSession()
@@ -39,6 +44,12 @@ export default function LoginPage() {
         router.push('/dashboard')
       }
     }
+  }
+
+  async function resend() {
+    if (!email) return
+    await fetch('/api/auth/resend-verification', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }) })
+    setResent(true)
   }
 
   const fieldStyle = (name: string): React.CSSProperties => ({
@@ -188,6 +199,13 @@ export default function LoginPage() {
                   style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '8px', padding: '10px 14px', fontSize: '13px', color: '#dc2626', overflow: 'hidden', fontFamily: lang === 'bn' ? "var(--font-hind), var(--font-body)" : 'var(--font-body)' }}
                 >
                   {error}
+                  {needsActivation && (
+                    <div style={{ marginTop: '8px' }}>
+                      {resent
+                        ? <span style={{ color: '#059669' }}>{lang === 'bn' ? 'নতুন লিংক পাঠানো হয়েছে। ইনবক্স দেখুন।' : 'A new link is on its way. Check your inbox.'}</span>
+                        : <button type="button" onClick={resend} disabled={!email} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--brand)', fontWeight: 600, cursor: email ? 'pointer' : 'not-allowed', textDecoration: 'underline', fontSize: '13px' }}>{lang === 'bn' ? 'অ্যাক্টিভেশন ইমেইল আবার পাঠান' : 'Resend activation email'}</button>}
+                    </div>
+                  )}
                 </motion.div>
               )}
             </AnimatePresence>

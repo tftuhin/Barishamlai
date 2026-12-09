@@ -20,7 +20,7 @@ export default function SignupPage() {
   })
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const [success, setSuccess] = useState<{ pending: boolean; buildingName?: string } | null>(null)
+  const [success, setSuccess] = useState<{ pending: boolean; verify?: boolean; buildingName?: string } | null>(null)
   const [focusedField, setFocusedField] = useState<string | null>(null)
 
   // Arriving from an invitation email: /signup?token=…
@@ -82,7 +82,9 @@ export default function SignupPage() {
     })
     const data = await res.json()
     if (!res.ok) { setError(data.error || t('errSignupFailed')); setLoading(false); return }
-    if (data.status === 'pending') {
+    if (data.verify) {
+      setSuccess({ pending: data.status === 'pending', verify: true, buildingName: data.buildingName })
+    } else if (data.status === 'pending') {
       setSuccess({ pending: true, buildingName: data.buildingName })
     } else {
       router.push('/login?signup=success')
@@ -105,13 +107,15 @@ export default function SignupPage() {
             transition={{ repeat: Infinity, duration: 2, ease: 'easeInOut' }}
             style={{ fontSize: '3.5rem', marginBottom: '1rem' }}
           >
-            ⏳
+            {success.verify ? '✉️' : '⏳'}
           </motion.div>
           <h2 style={{ ...fontStyle, fontFamily: bn ? "var(--font-hind), var(--font-display)" : 'var(--font-display)', fontSize: '1.5rem', color: 'var(--brand)', marginBottom: '0.75rem' }}>
-            {t('pendingTitle')}
+            {success.verify ? (bn ? 'ইমেইল যাচাই করুন' : 'Check your email') : t('pendingTitle')}
           </h2>
           <p style={{ ...fontStyle, fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-            {t('pendingBody').replace('{building}', success.buildingName || '')}
+            {success.verify
+              ? (bn ? `আমরা ${form.email} ঠিকানায় একটি অ্যাক্টিভেশন লিংক পাঠিয়েছি। লিংকে ক্লিক করলে আপনার অ্যাকাউন্ট সক্রিয় হবে।` : `We sent an activation link to ${form.email}. Open it to activate your account, then sign in.`) + (success.pending ? (bn ? ` এরপর ${success.buildingName || ''} এর অ্যাডমিন আপনার অনুরোধ অনুমোদন করবেন।` : ` The admin of ${success.buildingName || 'the building'} will then approve your request.`) : '')
+              : t('pendingBody').replace('{building}', success.buildingName || '')}
           </p>
           <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} style={{ display: 'inline-block', marginTop: '1.5rem' }}>
             <Link href="/login" style={{ ...fontStyle, display: 'inline-block', padding: '11px 32px', borderRadius: '10px', background: '#1D9E75', color: '#fff', fontSize: '14px', fontWeight: 500, textDecoration: 'none', boxShadow: '0 4px 14px rgba(29,158,117,0.35)' }}>

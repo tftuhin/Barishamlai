@@ -27,14 +27,17 @@ const findByEmail = (email: string) =>
  */
 async function googleUser(email: string, name: string, picture?: string | null) {
   const existing = await findByEmail(email)
-  if (existing) return existing
+  if (existing) {
+    if (!existing.emailVerifiedAt) await prisma.user.update({ where: { id: existing.id }, data: { emailVerifiedAt: new Date(), emailVerifyToken: null, emailVerifyExpiry: null } }) // Google confirmed the address
+    return existing
+  }
   const match = { email: { equals: email.trim(), mode: 'insensitive' as const }, status: 'PENDING' as const }
   const invitation = await prisma.invitation.findFirst({ where: { ...match, expiresAt: { gt: new Date() } }, orderBy: { createdAt: 'desc' } })
   if (!invitation) return null
   // Google users have no password; store an unguessable hash so the password form can never match it.
   const password = await bcrypt.hash(randomBytes(32).toString('hex'), 10)
   await prisma.$transaction([
-    prisma.user.create({ data: { name: name || email.split('@')[0], email: email.trim().toLowerCase(), password, role: invitation.role, buildingId: invitation.buildingId, profileImage: picture ?? null } }),
+    prisma.user.create({ data: { name: name || email.split('@')[0], email: email.trim().toLowerCase(), password, role: invitation.role, buildingId: invitation.buildingId, profileImage: picture ?? null, emailVerifiedAt: new Date() } }),
     prisma.invitation.updateMany({ where: match, data: { status: 'ACCEPTED' } }),
   ])
   return findByEmail(email)
@@ -66,6 +69,8 @@ export const authOptions: NextAuthOptions = {
 
         const isValid = await bcrypt.compare(credentials.password, user.password)
         if (!isValid) return null
+        // Checked only after the password is right, so this can't be used to find out who has an account.
+        if (!user.emailVerifiedAt) throw new Error('EmailNotVerified')
 
         return {
           id: user.id,

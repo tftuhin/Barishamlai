@@ -226,6 +226,9 @@ model User {
   profileImage        String?
   passwordResetToken  String?   @unique
   passwordResetExpiry DateTime?
+  emailVerifiedAt     DateTime?
+  emailVerifyToken    String?   @unique
+  emailVerifyExpiry   DateTime?
   role                Role      @default(TENANT)
   buildingId          String?
   building            Building? @relation(fields: [buildingId], references: [id])

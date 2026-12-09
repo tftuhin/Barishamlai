@@ -47,6 +47,7 @@ export function GoogleButton({ label = 'Continue with Google', divider = 'or', c
 
 /** Messages for the `?error=` codes NextAuth and our sign-in callback send back to /login. */
 export const AUTH_ERRORS: Record<string, string> = {
+  EmailNotVerified: 'Activate your account first: open the link we emailed you.',
   NoAccount: 'There is no account for that Google email. Ask your building committee to invite you, or create an account first.',
   GoogleUnverified: 'Google did not confirm that email address. Try another Google account.',
   OAuthAccountNotLinked: 'That email is already registered. Sign in with your password.',

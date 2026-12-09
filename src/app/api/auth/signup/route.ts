@@ -4,6 +4,7 @@ import { ok, created, Err, isPrismaConflict } from '@/lib/api'
 import bcrypt from 'bcryptjs'
 import type { Role } from '@prisma/client'
 import { notifySignup } from '@/lib/signupAlert'
+import { sendVerification } from '@/lib/emailVerification'
 
 export async function POST(req: NextRequest) {
   try {
@@ -46,7 +47,8 @@ export async function POST(req: NextRequest) {
         return { user, building }
       })
       await notifySignup({ kind: 'new_building', name: result.user.name, email: result.user.email, phone: phone ? String(phone) : null, role: 'ADMIN', buildingName: result.building.name })
-      return created({ user: result.user, buildingName: result.building.name })
+      await sendVerification(result.user, req.headers)
+      return created({ user: result.user, buildingName: result.building.name, verify: true })
     }
 
     const allowedRoles: Role[] = ['TENANT', 'OWNER']
@@ -75,6 +77,7 @@ export async function POST(req: NextRequest) {
             phone:      phone ? String(phone) : null,
             role:       invitation.role,
             password:   hashed,
+            emailVerifiedAt: new Date(), // the invitation went to this address, so it is already confirmed
             buildingId: invitation.buildingId,
           },
           select: { id: true, name: true, email: true, role: true, buildingId: true },
@@ -117,7 +120,8 @@ export async function POST(req: NextRequest) {
         return { user, buildingName: building.name, joinRequest }
       })
       await notifySignup({ kind: 'join_request', name: result.user.name, email: result.user.email, phone: phone ? String(phone) : null, role: result.user.role, buildingName: result.buildingName })
-      return created({ user: result.user, buildingName: result.buildingName, status: 'pending' })
+      await sendVerification(result.user, req.headers)
+      return created({ user: result.user, buildingName: result.buildingName, status: 'pending', verify: true })
     }
 
     // Fallback: create user with no building assignment
@@ -133,7 +137,8 @@ export async function POST(req: NextRequest) {
       select: { id: true, name: true, email: true, role: true },
     })
     await notifySignup({ kind: 'no_building', name: user.name, email: user.email, phone: phone ? String(phone) : null, role: user.role })
-    return created(user)
+    await sendVerification(user, req.headers)
+    return created({ ...user, verify: true })
   } catch (e) {
     if (isPrismaConflict(e)) return Err.conflict('Email already registered')
     return Err.internal('Failed to create account')

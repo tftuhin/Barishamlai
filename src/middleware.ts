@@ -7,7 +7,7 @@ const APP_HOST  = 'app.barishamlai.com'
 // Paths that should only be served from app.barishamlai.com
 const APP_ONLY_PREFIXES = [
   '/login', '/signup', '/forgot-password', '/reset-password',
-  '/pending-approval', '/dashboard',
+  '/pending-approval', '/dashboard', '/verify-email',
 ]
 
 // Paths that should only be served from barishamlai.com (marketing)

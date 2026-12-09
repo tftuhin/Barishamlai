@@ -30,7 +30,8 @@ export async function POST(req: NextRequest) {
   const hashed = await bcrypt.hash(newPassword, 12)
   await prisma.user.update({
     where: { id: user.id },
-    data: { password: hashed, passwordResetToken: null, passwordResetExpiry: null },
+    // Opening the emailed link also proves the address, so it activates the account too.
+    data: { password: hashed, passwordResetToken: null, passwordResetExpiry: null, emailVerifiedAt: user.emailVerifiedAt ?? new Date(), emailVerifyToken: null, emailVerifyExpiry: null },
   })
 
   return NextResponse.json({ success: true })
