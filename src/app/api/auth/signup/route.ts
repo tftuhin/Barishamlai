@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { ok, created, Err, isPrismaConflict } from '@/lib/api'
 import bcrypt from 'bcryptjs'
 import type { Role } from '@prisma/client'
+import { notifySignup } from '@/lib/signupAlert'
 
 export async function POST(req: NextRequest) {
   try {
@@ -44,6 +45,7 @@ export async function POST(req: NextRequest) {
         await tx.buildingConfig.create({ data: { id: building.id } })
         return { user, building }
       })
+      await notifySignup({ kind: 'new_building', name: result.user.name, email: result.user.email, phone: phone ? String(phone) : null, role: 'ADMIN', buildingName: result.building.name })
       return created({ user: result.user, buildingName: result.building.name })
     }
 
@@ -83,6 +85,7 @@ export async function POST(req: NextRequest) {
         })
         return user
       })
+      await notifySignup({ kind: 'invitation', name: result.name, email: result.email, phone: phone ? String(phone) : null, role: result.role })
       return created({ user: result, status: 'approved' })
     }
 
@@ -113,6 +116,7 @@ export async function POST(req: NextRequest) {
         })
         return { user, buildingName: building.name, joinRequest }
       })
+      await notifySignup({ kind: 'join_request', name: result.user.name, email: result.user.email, phone: phone ? String(phone) : null, role: result.user.role, buildingName: result.buildingName })
       return created({ user: result.user, buildingName: result.buildingName, status: 'pending' })
     }
 
@@ -128,6 +132,7 @@ export async function POST(req: NextRequest) {
       },
       select: { id: true, name: true, email: true, role: true },
     })
+    await notifySignup({ kind: 'no_building', name: user.name, email: user.email, phone: phone ? String(phone) : null, role: user.role })
     return created(user)
   } catch (e) {
     if (isPrismaConflict(e)) return Err.conflict('Email already registered')
