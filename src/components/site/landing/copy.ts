@@ -13,7 +13,7 @@ export const HERO: L<{
   en: {
     badgeTag: 'New',
     badge: 'Water bills now split to the last poisha',
-    lines: [['Manage every flat, every floor,', false], ['every month.', true]],
+    lines: [['Manage every', false], ['flat, every floor,', false], ['every month.', true]],
     cta: 'Start free',
     url: 'app.barishamlai.com/dashboard',
     toasts: [
