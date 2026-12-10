@@ -644,3 +644,32 @@ model ChargeEntry {
 
   @@index([buildingId, code, year, month])
 }
+
+// ── Website chat: a visitor talks to the site owner from the marketing pages ──
+// The visitor proves they own a thread with a secret kept in their browser (only its hash is stored).
+model ChatThread {
+  id              String        @id @default(cuid())
+  secretHash      String
+  name            String
+  email           String?
+  status          String        @default("OPEN") // OPEN | CLOSED
+  unread          Int           @default(0)      // visitor messages the team has not opened yet
+  visitorSeenAt   DateTime?                      // last time the visitor's browser fetched the thread
+  staffNotifiedAt DateTime?                      // last "new message" email to the team (throttled)
+  lastMessageAt   DateTime      @default(now())
+  createdAt       DateTime      @default(now())
+  messages        ChatMessage[]
+
+  @@index([lastMessageAt])
+}
+
+model ChatMessage {
+  id        String     @id @default(cuid())
+  threadId  String
+  thread    ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  fromStaff Boolean    @default(false)
+  body      String
+  createdAt DateTime   @default(now())
+
+  @@index([threadId, createdAt])
+}

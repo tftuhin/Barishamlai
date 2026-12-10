@@ -3,7 +3,7 @@ import { useEffect } from 'react'
 import { MotionConfig } from 'framer-motion'
 import { LandingNavbar } from '@/components/layout/LandingNavbar'
 import { LandingFooter } from '@/components/layout/LandingFooter'
-import { WhatsAppChat } from '@/components/layout/WhatsAppChat'
+import { ChatWidget } from '@/components/layout/ChatWidget'
 import { useLang } from '@/components/layout/LanguageContext'
 
 /** Shell for every public marketing page: nav, footer, scoped design system. */
@@ -25,7 +25,7 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
         <LandingNavbar />
         <main>{children}</main>
         <LandingFooter />
-        <WhatsAppChat />
+        <ChatWidget />
       </div>
     </MotionConfig>
   )

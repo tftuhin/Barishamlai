@@ -20,6 +20,7 @@ export default async function DeveloperLayout({ children }: { children: React.Re
           <BrandLogo height={48} tone="light" />
           <span style={{ fontSize: '11px', background: 'rgba(99,102,241,0.2)', color: '#a5b4fc', padding: '2px 8px', borderRadius: '20px', fontWeight: 600, border: '1px solid rgba(99,102,241,0.3)' }}>Developer Console</span>
         </div>
+        <a href="/developer/chat" style={{ fontSize: '13px', color: '#a5b4fc', textDecoration: 'none', fontWeight: 600 }}>Chat inbox</a>
         <div style={{ flex: 1 }} />
         <div style={{ fontSize: '13px', color: 'rgba(255,255,255,0.4)' }}>
           Signed in as <span style={{ color: '#a5b4fc', fontWeight: 500 }}>Developer</span>
