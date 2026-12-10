@@ -1,4 +1,4 @@
-/* eslint-disable @next/next/no-img-element */
+import Image from 'next/image'
 
 /**
  * Animated Bari Shamlai mark shown while a page loads. Pure CSS (styles in globals.css under
@@ -15,8 +15,8 @@ export function LogoLoader({ variant = 'page', id }: { variant?: 'splash' | 'pag
       <div className="bs-loader-mark">
         <span className="bs-loader-ring" />
         <span className="bs-loader-ring bs-loader-ring-2" />
-        <img src="/brand/logo-mark-256.png" alt="" width={96} height={96} className="bs-loader-ink" />
-        <img src="/brand/logo-mark-256-light.png" alt="" width={96} height={96} className="bs-loader-light" />
+        <Image loading="eager" src="/brand/logo-mark-256.png" alt="" width={96} height={96} className="bs-loader-ink" />
+        <Image loading="eager" src="/brand/logo-mark-256-light.png" alt="" width={96} height={96} className="bs-loader-light" />
       </div>
       <div className="bs-loader-bar"><span /></div>
     </div>

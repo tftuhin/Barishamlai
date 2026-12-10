@@ -1,4 +1,4 @@
-/* eslint-disable @next/next/no-img-element */
+import Image from 'next/image'
 
 /**
  * The Bari Shamlai logo with its wordmark (বাড়ি সামলাই / BARI SHAMLAI). Use this instead of a
@@ -31,7 +31,7 @@ export function BrandLogo({
   const w = width ?? Math.round(h * r)
   const base = layout === 'horizontal' ? '/brand/logo-horizontal' : '/brand/logo-full'
   const img = (src: string, cls: string) => (
-    <img src={src} alt="বাড়ি সামলাই — Bari Shamlai" width={w} height={h} className={cls} style={{ width: w, height: h, maxWidth: '100%', objectFit: 'contain' }} />
+    <Image loading="eager" src={src} alt="বাড়ি সামলাই — Bari Shamlai" width={w} height={h} className={cls} style={{ width: w, height: h, maxWidth: '100%', objectFit: 'contain' }} />
   )
   return (
     <span className={`brand-logo${className ? ` ${className}` : ''}`} style={{ display: 'inline-flex', flexShrink: 0 }}>

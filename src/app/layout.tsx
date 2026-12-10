@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next'
 import { Inter, Inter_Tight, JetBrains_Mono, Noto_Sans_Bengali } from 'next/font/google'
-import { Suspense } from 'react'
+import Script from 'next/script'
 import './globals.css'
 import './site.css'
 import { LanguageProvider } from '@/components/layout/LanguageContext'
@@ -9,31 +9,31 @@ import { PostHogProvider } from '@/components/layout/PostHogProvider'
 import { LogoLoader } from '@/components/ui/LogoLoader'
 import { SplashGate } from '@/components/ui/SplashGate'
 
+// Variable fonts (no weight list): one file per font instead of one per weight.
 const inter = Inter({
   subsets: ['latin'],
-  weight: ['300', '400', '500', '600', '700', '800', '900'],
   display: 'swap',
   variable: '--font-inter',
 })
 
+// Not preloaded: the Bengali files are only fetched by pages that actually show Bengali text.
 const notoBengali = Noto_Sans_Bengali({
   subsets: ['bengali', 'latin'],
-  weight: ['300', '400', '500', '600', '700'],
   display: 'swap',
+  preload: false,
   variable: '--font-noto-bn',
 })
 
 const interTight = Inter_Tight({
   subsets: ['latin'],
-  weight: ['500', '600', '700'],
   display: 'swap',
   variable: '--font-inter-tight',
 })
 
 const jbMono = JetBrains_Mono({
   subsets: ['latin'],
-  weight: ['400', '500', '600'],
   display: 'swap',
+  preload: false,
   variable: '--font-jb-mono',
 })
 
@@ -69,25 +69,26 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         {/* Before first paint: the saved day/night choice, else the device setting (no flash of the wrong theme) */}
         <script dangerouslySetInnerHTML={{ __html: `(function(){var d=document.documentElement,t;try{t=localStorage.getItem('bs_theme')}catch(e){}if(t!=='dark'&&t!=='light'){t=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}d.setAttribute('data-theme',t);d.style.colorScheme=t})()` }} />
-        <script async src="https://www.googletagmanager.com/gtag/js?id=G-4F5H83BZ8G" />
-        <script dangerouslySetInnerHTML={{ __html: `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-4F5H83BZ8G');` }} />
-        <link rel="preload" as="image" href="/brand/logo-mark-256.png" />
       </head>
       <body>
         {/* First-load splash: plain HTML + CSS, so it animates before any JS arrives.
             SplashGate (rendered next to the page, inside the same Suspense) removes it once the page has mounted. */}
         <LogoLoader variant="splash" id="bs-splash" />
         <noscript><style>{'#bs-splash{display:none}'}</style></noscript>
+        {/* The home page is fully drawn by the server HTML, so its splash lifts as soon as the document is parsed instead of waiting for the app to start */}
+        <script dangerouslySetInnerHTML={{ __html: `if(location.pathname==='/')document.addEventListener('DOMContentLoaded',function(){document.documentElement.setAttribute('data-booted','')})` }} />
         <ThemeProvider>
           <LanguageProvider>
-            <Suspense>
-              <PostHogProvider>
-                {children}
-              </PostHogProvider>
-              <SplashGate />
-            </Suspense>
+            {/* No Suspense around the page: anything that waits on the URL here would push the whole page to browser-only rendering */}
+            <PostHogProvider>
+              {children}
+            </PostHogProvider>
+            <SplashGate />
           </LanguageProvider>
         </ThemeProvider>
+        {/* Analytics loads after the page is interactive, so it never competes with the first paint */}
+        <Script src="https://www.googletagmanager.com/gtag/js?id=G-4F5H83BZ8G" strategy="lazyOnload" />
+        <Script id="ga-init" strategy="lazyOnload">{`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-4F5H83BZ8G');`}</Script>
       </body>
     </html>
   )

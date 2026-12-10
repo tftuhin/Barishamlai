@@ -49,6 +49,9 @@ export default withAuth(
       return NextResponse.redirect(dest, 301)
     }
 
+    // Signed-in visitors skip the marketing page (done here so the page itself can be static)
+    if (pathname === '/' && token?.id) return NextResponse.redirect(new URL('/dashboard', req.url))
+
     // ── Subdomain routing (production only, skip localhost) ──────────────────
     if (hostType !== 'local') {
       if (hostType === 'main' && isAppOnlyPath(pathname)) {

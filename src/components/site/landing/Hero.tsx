@@ -1,5 +1,6 @@
 'use client'
 import { useRef } from 'react'
+import Image from 'next/image'
 import { motion, useScroll, useSpring, useTransform } from 'framer-motion'
 import { useLang } from '@/components/layout/LanguageContext'
 import { APP_URL, EASE, I } from '../primitives'
@@ -35,79 +36,46 @@ export function Hero() {
       </div>
 
       <div className="container hero-inner">
-        <motion.a
-          href="#features"
-          className="hero-badge"
-          initial={{ opacity: 0, y: 12, scale: 0.96 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.7, ease: EASE, delay: 0.1 }}
-        >
+        {/* The hero text uses CSS animation (class "hi") instead of JS-driven motion, so it is visible
+            in the server-rendered HTML and paints at once instead of waiting for the app to start. */}
+        <a href="#features" className="hero-badge hi" style={{ '--d': '0.05s' } as React.CSSProperties}>
           <span className="tag">{c.badgeTag}</span>
           <span className="hero-badge-text">{c.badge}</span>
           <I.Arrow size={14} className="hero-badge-arrow" />
-        </motion.a>
+        </a>
 
         <h1 className="display" key={lang}>
           {c.lines.map(([line, accent], li) => (
             <span className={`line${accent ? ' accent' : ''}`} key={li}>
               {line.split(' ').map((w, wi, arr) => {
-                const d = 0.25 + wordIndex++ * 0.06
+                const d = 0.08 + wordIndex++ * 0.04
                 return (
-                  <motion.span
-                    key={wi}
-                    className="word"
-                    initial={{ opacity: 0, y: '0.45em', filter: 'blur(10px)' }}
-                    animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-                    transition={{ duration: 0.9, ease: EASE, delay: d }}
-                  >
+                  <span key={wi} className="word hi" style={{ '--d': `${d}s` } as React.CSSProperties}>
                     {w}{wi < arr.length - 1 ? ' ' : ''}
-                  </motion.span>
+                  </span>
                 )
               })}
             </span>
           ))}
         </h1>
 
-        <motion.p
-          className="lead"
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, ease: EASE, delay: 0.75 }}
-        >
-          {t('landHeroSub')}
-        </motion.p>
+        <p className="lead hi" style={{ '--d': '0.3s' } as React.CSSProperties}>{t('landHeroSub')}</p>
 
-        <motion.div
-          className="hero-ctas"
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, ease: EASE, delay: 0.9 }}
-        >
+        <div className="hero-ctas hi" style={{ '--d': '0.4s' } as React.CSSProperties}>
           <a href={`${APP_URL}/signup`} className="btn btn-primary btn-lg">
             {c.cta} <I.Arrow className="arrow" />
           </a>
           <a href="#how" className="btn btn-secondary btn-lg">{t('landSeeHow')}</a>
-        </motion.div>
+        </div>
 
-        <motion.div
-          className="hero-trust"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.8, delay: 1.1 }}
-        >
+        <div className="hero-trust hi" style={{ '--d': '0.5s' } as React.CSSProperties}>
           {[t('landTrustCard'), t('landTrustSetup'), t('landTrustBD')].map((m) => (
             <span key={m}><I.Check size={15} />{m}</span>
           ))}
-        </motion.div>
+        </div>
       </div>
 
-      <motion.div
-        ref={showcaseRef}
-        className="showcase"
-        initial={{ opacity: 0, y: 60 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 1.2, ease: EASE, delay: 0.6 }}
-      >
+      <div ref={showcaseRef} className="showcase hi" style={{ '--d': '0.3s' } as React.CSSProperties}>
         <div className="showcase-glow" aria-hidden />
         {/* One frame per device class; CSS shows only the one that matches the visitor's screen
             (phone ≤ 640px, tablet ≤ 1024px, browser window above). Images are lazy so hidden
@@ -120,21 +88,18 @@ export function Hero() {
               <div style={{ width: 47 }} />
             </div>
             <div className="browser-screen">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/assets/screen-laptop.jpeg" loading="lazy" decoding="async" alt="Bari Shamlai dashboard: units, collections, pending bills and fund balances" />
+              <Image src="/assets/screen-laptop.jpeg" width={1600} height={761} sizes="(max-width: 1120px) 100vw, 1120px" alt="Bari Shamlai dashboard: units, collections, pending bills and fund balances" />
             </div>
           </div>
           <div className="tablet device-tablet">
             <div className="tablet-screen">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/assets/screen-tablet.jpeg" loading="lazy" decoding="async" alt="Bari Shamlai dashboard on a tablet" />
+              <Image src="/assets/screen-tablet.jpeg" width={1464} height={1340} sizes="720px" alt="Bari Shamlai dashboard on a tablet" />
             </div>
           </div>
           <div className="phone device-phone">
             <span className="phone-island" aria-hidden />
             <div className="phone-screen">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/assets/screen-mobile.jpeg" loading="lazy" decoding="async" alt="Bari Shamlai dashboard on a phone" />
+              <Image src="/assets/screen-mobile.jpeg" width={720} height={1458} sizes="320px" alt="Bari Shamlai dashboard on a phone" />
             </div>
           </div>
         </motion.div>
@@ -160,7 +125,7 @@ export function Hero() {
           </motion.div>
         ))}
         <div className="showcase-fade" aria-hidden />
-      </motion.div>
+      </div>
     </section>
   )
 }
