@@ -1,7 +1,6 @@
 'use client'
 import { useState } from 'react'
-import { BotTrap, RecaptchaNotice, useBotFields } from '@/components/ui/BotTrap'
-import { recaptchaToken } from '@/lib/recaptcha'
+import { BotTrap, useBotFields } from '@/components/ui/BotTrap'
 import { AnimatePresence, motion } from 'framer-motion'
 import { PublicLayout } from '@/components/layout/PublicLayout'
 import { PageHero } from '@/components/site/PageParts'
@@ -27,7 +26,7 @@ function ContactForm() {
     try {
       const r = await fetch('/api/contact', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: f.get('name'), email: f.get('email'), subject: f.get('subject'), message: f.get('message'), hp: trap, t: bot.elapsed(), captcha: await recaptchaToken('contact') }),
+        body: JSON.stringify({ name: f.get('name'), email: f.get('email'), subject: f.get('subject'), message: f.get('message'), hp: trap, t: bot.elapsed() }),
       })
       const d = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(d.error || 'Something went wrong. Please try again.')
@@ -83,7 +82,6 @@ function ContactForm() {
             <button type="submit" className="btn btn-primary btn-lg" disabled={state.submitting} style={{ width: '100%', opacity: state.submitting ? 0.7 : 1 }}>
               {state.submitting ? 'Sending…' : <>Send message <I.Arrow className="arrow" /></>}
             </button>
-            <RecaptchaNotice style={{ margin: 0 }} />
           </motion.form>
         )}
       </AnimatePresence>

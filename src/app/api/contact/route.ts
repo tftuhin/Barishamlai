@@ -9,8 +9,8 @@ export async function POST(req: NextRequest) {
   const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
   if (!checkRateLimit(`contact:${ip}`, 5, 60 * 60 * 1000).allowed) return NextResponse.json({ error: 'Too many messages. Please try again later.' }, { status: 429 })
   const b = await req.json().catch(() => ({})) as Record<string, unknown>
-  const c = await humanCheck(b, 'contact', ip)
-  if (!c.ok) return c.silent ? NextResponse.json({ success: true }) : NextResponse.json({ error: 'We could not verify that you are human. Please try again.' }, { status: 400 })
+  const c = await humanCheck(b)
+  if (!c.ok) return NextResponse.json({ success: true })
   const f = (k: string, n: number) => String(b[k] ?? '').trim().slice(0, n)
   const name = f('name', 100), email = f('email', 200), subject = f('subject', 200), message = f('message', 5000)
   if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || !subject || !message) return NextResponse.json({ error: 'Please fill in every field with a valid email.' }, { status: 400 })

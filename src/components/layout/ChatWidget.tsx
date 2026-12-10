@@ -1,8 +1,7 @@
 'use client'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLang } from '@/components/layout/LanguageContext'
-import { BotTrap, RecaptchaNotice, useBotFields } from '@/components/ui/BotTrap'
-import { recaptchaToken } from '@/lib/recaptcha'
+import { BotTrap, useBotFields } from '@/components/ui/BotTrap'
 
 /** Digits only, country code included. Optional: when set, the panel also offers WhatsApp. */
 const WA = (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? '').replace(/\D/g, '')
@@ -75,7 +74,7 @@ export function ChatWidget() {
         setText(''); await load(saved)
       } else {
         if (!name.trim()) { setError(lang === 'bn' ? 'আপনার নাম লিখুন' : 'Please enter your name'); setBusy(false); return }
-        const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, email, message: body, hp: trap, t: bot.elapsed(), captcha: await recaptchaToken('chat') }) })
+        const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, email, message: body, hp: trap, t: bot.elapsed() }) })
         const d = await r.json().catch(() => ({}))
         if (!r.ok) throw new Error(d.error || 'x')
         const s = { id: d.id, secret: d.secret }
@@ -112,7 +111,6 @@ export function ChatWidget() {
               <button type="submit" disabled={busy || !text.trim()}>{saved ? tr('send') : tr('start')}</button>
             </div>
             {error && <div className="chat-err">{error}</div>}
-            {!saved && <RecaptchaNotice style={{ margin: 0 }} />}
             {WA.length >= 8 && <a className="chat-wa" href={`https://wa.me/${WA}`} target="_blank" rel="noopener noreferrer">{tr('wa')} →</a>}
           </form>
         </div>

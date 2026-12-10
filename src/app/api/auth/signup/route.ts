@@ -13,9 +13,9 @@ export async function POST(req: NextRequest) {
     const body = await req.json() as Record<string, unknown>
     const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
     if (!checkRateLimit(`signup:${ip}`, 10, 60 * 60 * 1000).allowed) return Err.badRequest('Too many sign-ups from this network. Please try again later.')
-    const human = await humanCheck(body, 'signup', ip)
+    const human = await humanCheck(body)
     // A bot that fell for the trap is told it worked (and nothing is created).
-    if (!human.ok) return human.silent ? created({ user: {}, status: 'pending', verify: true }) : Err.badRequest('We could not verify that you are human. Please try again.')
+    if (!human.ok) return created({ user: {}, status: 'pending', verify: true })
     const {
       name, email, password, phone, role,
       buildingName, joinMethod, buildingId, invitationToken,

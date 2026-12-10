@@ -15,13 +15,3 @@ export function BotTrap({ onChange }: { onChange: (v: string) => void }) {
     </div>
   )
 }
-
-/** Google's terms require this notice when the reCAPTCHA badge is hidden. Shown only when reCAPTCHA is on. */
-export function RecaptchaNotice({ style }: { style?: React.CSSProperties }) {
-  if (!process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY) return null
-  return (
-    <p style={{ fontSize: 11, opacity: 0.65, margin: '8px 0 0', lineHeight: 1.4, ...style }}>
-      Protected by reCAPTCHA. Google’s <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a> and <a href="https://policies.google.com/terms" target="_blank" rel="noopener noreferrer">Terms</a> apply.
-    </p>
-  )
-}
