@@ -1001,7 +1001,7 @@ textarea.input { height: auto; padding: 12px 14px; resize: vertical; min-height:
 .wa-btn:hover { transform: translateY(-1px); filter: brightness(1.05); }
 .wa-btn:focus-visible { outline: 3px solid #128C7E; outline-offset: 2px; }
 
-/* ── Hero entrance: plain CSS, so the text paints with the first frame instead of after the app starts ── */
+/* ── Hero entrance: slide only. Never start at opacity 0: browsers then count the text as painted late (LCP) ── */
 .hi { animation: hi-in .7s cubic-bezier(.22, 1, .36, 1) both; animation-delay: var(--d, 0s); }
-@keyframes hi-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes hi-in { from { transform: translateY(14px); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .hi { animation: none; } }
