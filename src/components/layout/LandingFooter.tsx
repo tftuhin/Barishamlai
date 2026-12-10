@@ -2,6 +2,7 @@
 import { useLang } from '@/components/layout/LanguageContext'
 import { APP_URL, MAIN_URL, Reveal } from '@/components/site/primitives'
 import { BrandLogo } from '@/components/ui/BrandLogo'
+import { WhatsAppLink } from '@/components/layout/WhatsAppLink'
 
 export function LandingFooter() {
   const { lang, t } = useLang()
@@ -47,6 +48,7 @@ export function LandingFooter() {
               <BrandLogo height={72} />
             </a>
             <p>{t('landFooterDesc')}</p>
+            <WhatsAppLink />
           </Reveal>
           {cols.map((c, i) => (
             <Reveal key={c.title} className="footer-col" delay={0.06 * (i + 1)}>

@@ -3,6 +3,7 @@ import { useForm, ValidationError } from '@formspree/react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { PublicLayout } from '@/components/layout/PublicLayout'
 import { PageHero } from '@/components/site/PageParts'
+import { WhatsAppLink } from '@/components/layout/WhatsAppLink'
 import { EASE, I, Reveal, Stagger, StaggerItem } from '@/components/site/primitives'
 
 const contacts = [
@@ -93,6 +94,7 @@ export default function ContactPage() {
                 </StaggerItem>
               ))}
             </Stagger>
+            <Reveal delay={0.15}><WhatsAppLink /></Reveal>
             <Reveal delay={0.2}>
               <p className="muted" style={{ marginTop: 24, fontSize: 14.5, lineHeight: 1.7, padding: '0 4px' }}>
                 For billing issues or account problems, please include your building name and registered email so we can help you faster.
