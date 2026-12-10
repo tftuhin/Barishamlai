@@ -1,6 +1,8 @@
 'use client'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLang } from '@/components/layout/LanguageContext'
+import { BotTrap, RecaptchaNotice, useBotFields } from '@/components/ui/BotTrap'
+import { recaptchaToken } from '@/lib/recaptcha'
 
 /** Digits only, country code included. Optional: when set, the panel also offers WhatsApp. */
 const WA = (process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? '').replace(/\D/g, '')
@@ -36,6 +38,8 @@ export function ChatWidget() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [seen, setSeen] = useState(0)
+  const [trap, setTrap] = useState('')
+  const bot = useBotFields()
   const endRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => { try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s?.id && s?.secret) setSaved(s) } catch {} }, [])
@@ -71,7 +75,7 @@ export function ChatWidget() {
         setText(''); await load(saved)
       } else {
         if (!name.trim()) { setError(lang === 'bn' ? 'আপনার নাম লিখুন' : 'Please enter your name'); setBusy(false); return }
-        const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, email, message: body }) })
+        const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, email, message: body, hp: trap, t: bot.elapsed(), captcha: await recaptchaToken('chat') }) })
         const d = await r.json().catch(() => ({}))
         if (!r.ok) throw new Error(d.error || 'x')
         const s = { id: d.id, secret: d.secret }
@@ -95,6 +99,7 @@ export function ChatWidget() {
             <div ref={endRef} />
           </div>
           <form className="chat-form" onSubmit={submit}>
+            <BotTrap onChange={setTrap} />
             {!saved && (
               <>
                 <input value={name} onChange={(e) => setName(e.target.value)} placeholder={tr('name')} maxLength={80} required />
@@ -107,6 +112,7 @@ export function ChatWidget() {
               <button type="submit" disabled={busy || !text.trim()}>{saved ? tr('send') : tr('start')}</button>
             </div>
             {error && <div className="chat-err">{error}</div>}
+            {!saved && <RecaptchaNotice style={{ margin: 0 }} />}
             {WA.length >= 8 && <a className="chat-wa" href={`https://wa.me/${WA}`} target="_blank" rel="noopener noreferrer">{tr('wa')} →</a>}
           </form>
         </div>

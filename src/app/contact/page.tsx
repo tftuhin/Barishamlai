@@ -1,5 +1,7 @@
 'use client'
-import { useForm, ValidationError } from '@formspree/react'
+import { useState } from 'react'
+import { BotTrap, RecaptchaNotice, useBotFields } from '@/components/ui/BotTrap'
+import { recaptchaToken } from '@/lib/recaptcha'
 import { AnimatePresence, motion } from 'framer-motion'
 import { PublicLayout } from '@/components/layout/PublicLayout'
 import { PageHero } from '@/components/site/PageParts'
@@ -13,7 +15,27 @@ const contacts = [
 ]
 
 function ContactForm() {
-  const [state, handleSubmit] = useForm('xkopeedr')
+  const [state, setState] = useState<{ submitting: boolean; succeeded: boolean; error: string }>({ submitting: false, succeeded: false, error: '' })
+  const [trap, setTrap] = useState('')
+  const bot = useBotFields()
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const form = e.currentTarget
+    setState({ submitting: true, succeeded: false, error: '' })
+    const f = new FormData(form)
+    try {
+      const r = await fetch('/api/contact', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: f.get('name'), email: f.get('email'), subject: f.get('subject'), message: f.get('message'), hp: trap, t: bot.elapsed(), captcha: await recaptchaToken('contact') }),
+      })
+      const d = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(d.error || 'Something went wrong. Please try again.')
+      setState({ submitting: false, succeeded: true, error: '' })
+    } catch (err) {
+      setState({ submitting: false, succeeded: false, error: err instanceof Error ? err.message : 'Something went wrong. Please try again.' })
+    }
+  }
 
   return (
     <div className="card" style={{ padding: 32, boxShadow: 'var(--shadow-md)', position: 'relative', overflow: 'hidden' }}>
@@ -38,31 +60,30 @@ function ContactForm() {
           </motion.div>
         ) : (
           <motion.form key="form" onSubmit={handleSubmit} exit={{ opacity: 0, y: -10 }} style={{ display: 'grid', gap: 18 }}>
+            <BotTrap onChange={setTrap} />
             <div className="grid-2" style={{ gap: 18 }}>
               <div className="field">
                 <label htmlFor="name">Name</label>
                 <input id="name" className="input" type="text" name="name" required placeholder="Your name" />
-                <ValidationError className="field-error" field="name" errors={state.errors} />
               </div>
               <div className="field">
                 <label htmlFor="email">Email</label>
                 <input id="email" className="input" type="email" name="email" required placeholder="you@example.com" />
-                <ValidationError className="field-error" field="email" errors={state.errors} />
               </div>
             </div>
             <div className="field">
               <label htmlFor="subject">Subject</label>
               <input id="subject" className="input" type="text" name="subject" required placeholder="What's this about?" />
-              <ValidationError className="field-error" field="subject" errors={state.errors} />
             </div>
             <div className="field">
               <label htmlFor="message">Message</label>
               <textarea id="message" className="input" name="message" required rows={6} placeholder="Tell us how we can help…" />
-              <ValidationError className="field-error" field="message" errors={state.errors} />
             </div>
+            {state.error && <p className="field-error" role="alert">{state.error}</p>}
             <button type="submit" className="btn btn-primary btn-lg" disabled={state.submitting} style={{ width: '100%', opacity: state.submitting ? 0.7 : 1 }}>
               {state.submitting ? 'Sending…' : <>Send message <I.Arrow className="arrow" /></>}
             </button>
+            <RecaptchaNotice style={{ margin: 0 }} />
           </motion.form>
         )}
       </AnimatePresence>

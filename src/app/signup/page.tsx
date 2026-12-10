@@ -6,6 +6,8 @@ import Link from 'next/link'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useLang, LangToggle } from '@/components/layout/LanguageContext'
 import { BrandLogo } from '@/components/ui/BrandLogo'
+import { BotTrap, RecaptchaNotice, useBotFields } from '@/components/ui/BotTrap'
+import { recaptchaToken } from '@/lib/recaptcha'
 
 type JoinMethod = 'invitation' | 'request'
 
@@ -19,6 +21,8 @@ export default function SignupPage() {
     buildingId: '', invitationToken: '',
   })
   const [error, setError] = useState('')
+  const [trap, setTrap] = useState('')
+  const bot = useBotFields()
   const [loading, setLoading] = useState(false)
   const [success, setSuccess] = useState<{ pending: boolean; verify?: boolean; buildingName?: string } | null>(null)
   const [focusedField, setFocusedField] = useState<string | null>(null)
@@ -78,7 +82,7 @@ export default function SignupPage() {
     setLoading(true)
     const res = await fetch('/api/auth/signup', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(form),
+      body: JSON.stringify({ ...form, hp: trap, t: bot.elapsed(), captcha: await recaptchaToken('signup') }),
     })
     const data = await res.json()
     if (!res.ok) { setError(data.error || t('errSignupFailed')); setLoading(false); return }
@@ -222,6 +226,7 @@ export default function SignupPage() {
           )}
 
           <form onSubmit={handleSubmit}>
+            <BotTrap onChange={setTrap} />
             {/* Admin: building name */}
             <AnimatePresence>
               {isAdmin && (
@@ -377,6 +382,7 @@ export default function SignupPage() {
                 : `📩 ${t('signupSendRequest')}`
               }
             </motion.button>
+            <RecaptchaNotice style={{ color: 'var(--text-secondary)', textAlign: 'center', marginTop: '12px' }} />
           </form>
 
           <p style={{ ...fontStyle, textAlign: 'center', fontSize: '13px', color: 'var(--text-secondary)', marginTop: '1.25rem', marginBottom: 0 }}>
